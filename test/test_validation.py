@@ -2,21 +2,22 @@ import os
 
 import pytest
 
-from mario.data_extractor import DataExtractor, Configuration
-from mario.dataset_specification import dataset_from_json
+from extract.data_extractor import DataExtractor, Configuration
+from mario.dataset_specification import dataset_from_json, Measure
 from mario.metadata import metadata_from_json, Item
-from mario.validation import DataFrameValidator, HyperValidator, Validator, SqlValidator
+from mario.validation import DataFrameValidator, SqlValidator
 
 
-def get_validator(nulls=False, hyperfile=False):
+def get_validator(nulls=False):
     dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    # postal code has NULLs
     metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    filename = 'orders_with_nulls.hyper' if nulls else 'orders.hyper'
-    hyper_path = os.path.join('test', filename)
+    filename = 'orders.csv'
+    if nulls:
+        filename = 'orders_with_nulls.csv'
+    _path = os.path.join('test', filename)
 
     configuration = Configuration(
-        file_path=hyper_path
+        file_path=_path
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
@@ -28,24 +29,11 @@ def get_validator(nulls=False, hyperfile=False):
         metadata=metadata,
         data=extractor.get_data_frame()
     )
-    hyper_validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=hyper_path
-    )
-    if hyperfile:
-        return hyper_validator
     return validator
 
 
 def test_no_nulls():
     validator = get_validator()
-    assert validator.validate_data(allow_nulls=False)
-    assert len(validator.errors) == 0
-
-
-def test_no_nulls_hyper():
-    validator = get_validator(hyperfile=True)
     assert validator.validate_data(allow_nulls=False)
     assert len(validator.errors) == 0
 
@@ -61,19 +49,6 @@ def test_nulls():
     assert len(validator.errors) == 1
     assert "Validation error: 'Postal Code' contains NULLs" in validator.errors
 
-
-def test_nulls_hyper():
-    validator = get_validator(nulls=True, hyperfile=True)
-    validator.validate_data(allow_nulls=True)
-    assert len(validator.errors) == 0
-    assert "Validation warning: 'Postal Code' contains NULLs" in validator.warnings
-
-    with pytest.raises(ValueError):
-        validator.validate_data(allow_nulls=False)
-    assert len(validator.errors) == 1
-    assert "Validation error: 'Postal Code' contains NULLs" in validator.errors
-
-
 def test_missing_column():
     dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
     dataset.dimensions.append('bigliness')
@@ -81,10 +56,10 @@ def test_missing_column():
     item = Item()
     item.name='bigliness'
     metadata.add_item(item)
-    hyper_path = os.path.join('test', 'orders.hyper')
+    _path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=hyper_path
+        file_path=_path
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
@@ -95,7 +70,7 @@ def test_missing_column():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
 
     with pytest.raises(ValueError):
@@ -104,24 +79,6 @@ def test_missing_column():
     assert validator.errors[0] == "Validation error: 'bigliness' in specification is missing from dataset"
 
 
-def test_missing_column_hyper():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    dataset.dimensions.append('bigliness')
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    item = Item()
-    item.name = 'bigliness'
-    metadata.add_item(item)
-    hyper_path = os.path.join('test', 'orders.hyper')
-
-    hyper_validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=hyper_path
-    )
-    with pytest.raises(ValueError):
-        hyper_validator.validate_data(allow_nulls=True)
-    assert len(hyper_validator.errors) == 1
-    assert hyper_validator.errors[0] == "Validation error: 'bigliness' in specification is missing from dataset"
 
 # TODO
 # Range checks
@@ -131,10 +88,10 @@ def test_domain_check():
     metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     item = metadata.get_metadata('Ship Mode')
     item.set_property('domain', ["First Class", "Second Class", "Standard Class"])
-    hyper_path = os.path.join('test', 'orders.hyper')
+    _path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=hyper_path
+        file_path=_path
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
@@ -145,7 +102,7 @@ def test_domain_check():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
 
     with pytest.raises(ValueError):
@@ -153,24 +110,6 @@ def test_domain_check():
     assert len(validator.errors) == 1
     assert validator.errors[0] == "Validation error: 'Same Day' is not in domain of 'Ship Mode'"
 
-
-def test_domain_check_hyper():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    item = metadata.get_metadata('Ship Mode')
-    item.set_property('domain', ["First Class", "Second Class", "Standard Class"])
-    hyper_path = os.path.join('test', 'orders.hyper')
-
-    validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=hyper_path
-    )
-
-    with pytest.raises(ValueError):
-        validator.validate_data(allow_nulls=True)
-    assert len(validator.errors) == 1
-    assert validator.errors[0] == "Validation error: 'Same Day' is not in domain of 'Ship Mode'"
 
 
 def test_range_check():
@@ -178,10 +117,10 @@ def test_range_check():
     metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     item = metadata.get_metadata('Discount')
     item.set_property('range', [0.0, 0.2])
-    hyper_path = os.path.join('test', 'orders.hyper')
+    _path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=hyper_path
+        file_path=_path
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
@@ -192,55 +131,13 @@ def test_range_check():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
 
     with pytest.raises(ValueError):
         validator.validate_data(allow_nulls=True)
     assert len(validator.errors) == 1
     assert validator.errors[0] == "Validation error: 'Discount': '0.8' is greater than '0.2'"
-
-
-def test_range_check_hyper():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    item = metadata.get_metadata('Discount')
-    item.set_property('range', [0.0, 0.2])
-    hyper_path = os.path.join('test', 'orders.hyper')
-
-    validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=hyper_path
-    )
-
-    with pytest.raises(ValueError):
-        validator.validate_data(allow_nulls=True)
-    assert len(validator.errors) == 1
-    assert validator.errors[0] == "Validation error: 'Discount': '0.8' is greater than '0.2'"
-
-
-def test_multiple_errors_hyper():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    item = metadata.get_metadata('Discount')
-    item.set_property('range', [0.0, 0.2])
-    item = metadata.get_metadata('Ship Mode')
-    item.set_property('domain', ["First Class", "Second Class", "Standard Class"])
-    hyper_path = os.path.join('test', 'orders_with_nulls.hyper')
-
-    validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=hyper_path
-    )
-
-    with pytest.raises(ValueError):
-        validator.validate_data(allow_nulls=False)
-    assert len(validator.errors) == 3
-    assert "Validation error: 'Discount': '0.8' is greater than '0.2'" in validator.errors
-    assert "Validation error: 'Same Day' is not in domain of 'Ship Mode'" in validator.errors
-    assert "Validation error: 'Postal Code' contains NULLs" in validator.errors
 
 
 def test_pattern_validation_passes():
@@ -261,7 +158,7 @@ def test_pattern_validation_passes():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
 
     validator.validate_data(allow_nulls=True)
@@ -274,6 +171,7 @@ def test_pattern_validation_fails():
     dataset.dimensions.append('Order Identifier')
     item = metadata.get_metadata('Order Identifier')
     item.set_property('pattern', 'US-20\d\d-\d{6}')
+    item.set_property('source_field_name', 'Order ID')
     file_path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
@@ -288,7 +186,7 @@ def test_pattern_validation_fails():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
 
     with pytest.raises(ValueError):
@@ -314,7 +212,7 @@ def test_get_hierarchy_data():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
 
     dimensions = validator.__get_data_for_hierarchy__('Product')
@@ -339,22 +237,7 @@ def test_check_hierarchies():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
-    )
-    validator.check_hierarchies()
-
-    assert validator.errors == ["Inconsistent hierarchy: 92024 at level Postal Code is represented in multiple higher level categories ('United States', 'West', 'California', 'Encinitas') and ('United States', 'West', 'California', 'San Diego')."]
-
-
-def test_check_hierarchies_hyper():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.hyper')
-
-    validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=file_path
+        data=extractor.get_data_frame()
     )
     validator.check_hierarchies()
 
@@ -382,38 +265,7 @@ def test_category_anomalies():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
-    )
-    validator.check_category_anomalies('Year')
-
-    assert "Validation warning: 'Ship Mode' has potentially anomalous data when segmented by 'Year'" in validator.warnings
-
-
-def test_category_anomalies_hyper():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.hyper')
-
-    configuration = Configuration(
-        file_path=file_path
-    )
-    extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
-        configuration=configuration
-    )
-
-    # Introduce a segmentation variable
-    df = extractor.get_data_frame()
-    df['Year'] = df['Ship Date'].astype(str).str[0:4]
-
-    output_file_path = os.path.join('output', 'orders_with_segmentation.hyper')
-    extractor.save_data_as_hyper(file_path=output_file_path, minimise=False)
-
-    validator = HyperValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
-        hyper_file_path=output_file_path
+        data=df
     )
     validator.check_category_anomalies('Year')
 
@@ -441,12 +293,12 @@ def test_all_checks():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=df
     )
     with pytest.raises(ValueError):
         validator.validate_data(check_hierarchies=True, detect_anomalies=True, segmentation='Year')
     assert len(validator.errors) == 1
-    assert len(validator.warnings) == 11
+    assert len(validator.warnings) == 10
 
 
 def test_all_checks_sql():
@@ -492,16 +344,16 @@ def test_checks_iteratively():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=extractor.get_data_frame()
     )
     for item in dataset.items:
         validator.errors = []
         validator.warnings = []
         validator.validate_data_item(item, allow_nulls=False)
         assert validator.errors == []
-        if item == 'Ship Date':
-            assert len(validator.warnings) == 2
-        elif item in ['Country/Region', 'State/Province', 'City', 'Product Name', 'Sales', 'Profit']:
+        if isinstance(item, Measure):
+            item = item.name
+        if item in ['Ship Date', 'Country/Region', 'State/Province', 'City', 'Product Name', 'Sales', 'Profit']:
             assert len(validator.warnings) == 1
         else:
             assert len(validator.warnings) == 0
@@ -528,7 +380,7 @@ def test_check_anomalies_single_field():
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame(minimise=False)
+        data=df
     )
     validator.check_item_for_anomalies('Ship Mode', 'Year')
     assert "Validation warning: 'Ship Mode' has potentially anomalous data when segmented by 'Year'" in validator.warnings

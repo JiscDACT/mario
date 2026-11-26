@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mario.mapping import rewrite_csv_header_with_fieldmapping
+from mapping import rewrite_csv_header_with_fieldmapping
 from mario.utils import gzip_file
 
 
@@ -51,7 +51,7 @@ def test_rewrite_csv_header_removes_temp_file_on_failure(
         encoding="utf-8",
     )
 
-    import mario.mapping as mapping_module
+    import mapping as mapping_module
 
     original_mkstemp = mapping_module.tempfile.mkstemp
     temp_file_path = None
@@ -138,7 +138,7 @@ def test_save_data_as_csv_removes_source_after_successful_gzip(
     tmp_path,
     monkeypatch,
 ):
-    import mario.athena as athena_module
+    import extract.athena as athena_module
 
     # Create an instance without calling __init__
     extractor = athena_module.AthenaDataExtractor.__new__(
@@ -184,7 +184,7 @@ def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
     tmp_path,
     monkeypatch,
 ):
-    import mario.athena as athena_module
+    import extract.athena as athena_module
 
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor
@@ -232,7 +232,7 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
     tmp_path,
     monkeypatch,
 ):
-    import mario.athena as athena_module
+    import extract.athena as athena_module
 
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor

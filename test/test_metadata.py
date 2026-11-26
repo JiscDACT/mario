@@ -1,7 +1,7 @@
 import os
 import tempfile
 
-from mario.metadata import metadata_from_json, metadata_from_excel
+from mario.metadata import metadata_from_json
 
 
 def test_load_metadata():
@@ -22,25 +22,6 @@ def test_save_metadata():
         metadata.save(file_path=file.name)
         metadata = metadata_from_json(file.name)
         assert metadata.get_property('fruit') == 'banana'
-
-
-def test_load_tdsa():
-    metadata_file = os.path.join('test', 'tdsa.json')
-    metadata = metadata_from_json(file_path=metadata_file)
-    assert metadata.get_metadata('Ship Mode') is not None
-
-
-def test_load_excel():
-    metadata_file = os.path.join('test', 'spec_example.xlsx')
-    metadata = metadata_from_excel(file_path=metadata_file)
-    domain = metadata.get_metadata('Nationality (UK/ EU/ Non-EU/ Unknown) (2022/23 onwards)').get_property('domain')
-    assert 'UK' in domain
-    assert '23 onwards' not in domain
-    assert metadata.get_metadata('ShipMode (First Class / Same Day / Second Class/Standard Class)') is not None
-    assert metadata.get_metadata('Region') is not None
-    assert metadata.get_metadata('ShipMode (First Class / Same Day / Second Class/Standard Class)').get_property('domain') is not None
-    domain = metadata.get_metadata('ShipMode (First Class / Same Day / Second Class/Standard Class)').get_property('domain')
-    assert 'First Class' in domain
 
 
 def test_get_hierarchies():

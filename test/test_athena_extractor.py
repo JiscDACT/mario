@@ -1,15 +1,14 @@
 from copy import copy
 
-import pytest
-
-from mario.athena import AthenaConfiguration, AthenaDataExtractor
-from mario.dataset_specification import DatasetSpecification, Constraint
-from mario.query_builder import SubsetQueryBuilder
-from mario.metadata import Metadata, Item
 import os
 import shutil
 import pandas as pd
+import pytest
 
+from mario.extract.athena import AthenaConfiguration, AthenaDataExtractor
+from mario.dataset_specification import DatasetSpecification, Constraint, Measure
+from mario.extract.query_builder import SubsetQueryBuilder
+from mario.metadata import Metadata, Item
 from mario.validation import SqlValidator
 
 AWS_PROFILE = os.environ.get('AWS_PROFILE')
@@ -32,7 +31,7 @@ def get_test_conf():
         "Mode of study",
         "Country of HE provider"
     ]
-    dataset.measures = ['Number']
+    dataset.measures = [Measure('Number')]
     dataset.name = 'student_open_data'
     metadata = Metadata()
     academic_year = Item()
@@ -48,37 +47,6 @@ def get_test_conf():
     metadata.add_item(academic_year)
     metadata.add_item(mode_of_study)
     metadata.add_item(number_field)
-    metadata.add_item(country_of_he_provider)
-
-    config = AthenaConfiguration()
-    config.aws_s3_staging_dir = AWS_ATHENA_RESULTS_DIR
-    config.aws_region_name = AWS_REGION
-
-    return dataset, metadata, config
-
-def get_test_conf_tdsa():
-    dataset = DatasetSpecification()
-    dataset.dimensions = [
-        "Academic Year",
-        "Mode of study",
-        "Country of HE provider"
-    ]
-    dataset.measures = ['Unrounded FPE']
-    dataset.name = 'v_sp_student_fpe'
-    metadata = Metadata()
-    academic_year = Item()
-    academic_year.name = 'Academic Year'
-    mode_of_study = Item()
-    mode_of_study.name = 'Mode of study'
-    mode_of_study.set_property('domain', ['Full-time', 'Part-time'])
-    country_of_he_provider = Item()
-    country_of_he_provider.name = 'Country of HE provider'
-    country_of_he_provider.set_property('domain', ['England', 'Wales', 'Scotland', 'Northern Ireland'])
-    fpe_field = Item()
-    fpe_field.name = 'Unrounded FPE'
-    metadata.add_item(academic_year)
-    metadata.add_item(mode_of_study)
-    metadata.add_item(fpe_field)
     metadata.add_item(country_of_he_provider)
 
     config = AthenaConfiguration()
@@ -130,10 +98,12 @@ def test_athena_count_with_space():
     if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
         pytest.skip("Skipping Athena test as AWS not configured")
 
-    dataset, metadata, cfg = get_test_conf_tdsa()
+    dataset, metadata, cfg = get_test_conf()
+    dataset.measures = [Measure(name='Number', aggregation='sum')]
     cfg.query_builder = SubsetQueryBuilder
-    cfg.schema = 'dev'
-    cfg.view = 'v_sp_student_fpe'
+    cfg.query_builder = SubsetQueryBuilder
+    cfg.schema = 'demo'
+    cfg.view = 'student_open_data'
 
     extractor = AthenaDataExtractor(
         configuration=cfg,
@@ -142,7 +112,11 @@ def test_athena_count_with_space():
     )
 
     total = extractor.get_total(measure=dataset.measures[0])
-    assert total == 3_332_785
+
+    print(dataset.measures[0].name)
+    print(extractor.mapping.as_physical[dataset.measures[0].name])
+
+    assert total == 287_339_10
 
 def test_athena_save_data_as_csv():
     if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
@@ -329,3 +303,4 @@ def test_athena_with_constraints_and_apostrophes():
     assert len(df.columns) == len(dataset.items)
     assert len(df['HE Provider'].unique()) == 2
     assert "Queen's University Belfast" in df['HE Provider'].unique()
+

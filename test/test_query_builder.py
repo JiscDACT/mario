@@ -1,7 +1,7 @@
-from mario.query_builder import ViewBasedQueryBuilder, SubsetQueryBuilder, get_formatted_query
-from mario.data_extractor import Configuration
+from extract.query_builder import ViewBasedQueryBuilder, SubsetQueryBuilder, get_formatted_query
+from extract.data_extractor import Configuration
 from mario.metadata import Metadata, Item
-from mario.dataset_specification import DatasetSpecification, Constraint
+from mario.dataset_specification import DatasetSpecification, Constraint, Measure
 
 
 def test_query_builder():
@@ -26,7 +26,7 @@ def test_query_builder():
 def test_subset_query_builder():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')
-    dataset_specification.measures.append('volume')
+    dataset_specification.measures.append(Measure('volume'))
 
     metadata = Metadata()
     item = Item()
@@ -39,6 +39,8 @@ def test_subset_query_builder():
     configuration = Configuration()
     configuration.schema = 'dbo'
     configuration.view = 'v_extract_test'
+
+    assert metadata.get_metadata('volume') is not None
 
     query_builder = SubsetQueryBuilder(
         dataset_specification=dataset_specification,
@@ -54,8 +56,8 @@ def test_subset_query_builder():
 def test_subset_query_builder_multiple_measures():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')
-    dataset_specification.measures.append('volume')
-    dataset_specification.measures.append('weight')
+    dataset_specification.measures.append(Measure('volume'))
+    dataset_specification.measures.append(Measure('weight'))
 
     metadata = Metadata()
     for field in ['fruit', 'volume', 'weight']:
@@ -82,7 +84,7 @@ def test_subset_query_builder_with_constraint():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')
     dataset_specification.dimensions.append('colour')
-    dataset_specification.measures.append('volume')
+    dataset_specification.measures.append(Measure('volume'))
     constraint = Constraint()
     constraint.item = 'colour'
     constraint.allowed_values=['yellow', 'orange']
@@ -113,9 +115,9 @@ def test_subset_query_builder_with_constraint():
 def test_subset_query_builder_with_calculated_field():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')
-    dataset_specification.measures.append('price')
-    dataset_specification.measures.append('profit')
-    dataset_specification.measures.append('profit ratio')
+    dataset_specification.measures.append(Measure('price'))
+    dataset_specification.measures.append(Measure('profit'))
+    dataset_specification.measures.append(Measure('profit ratio'))
 
     metadata = Metadata()
     for field in ['fruit', 'price', 'profit', 'profit ratio']:
@@ -144,7 +146,7 @@ def test_formatted_subset_query_builder_with_constraint():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')
     dataset_specification.dimensions.append('colour')
-    dataset_specification.measures.append('volume')
+    dataset_specification.measures.append(Measure('volume'))
     constraint = Constraint()
     constraint.item = 'colour'
     constraint.allowed_values=['yellow', 'orange']
