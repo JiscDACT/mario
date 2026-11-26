@@ -7,7 +7,6 @@ logger = logging.getLogger(__name__)
 
 class OutputOptions:
     def __init__(self, **kwargs):
-        self.minimise = kwargs.get('minimise', False)
         self.validate = kwargs.get('validate', False)
         self.allow_nulls = kwargs.get('allow_nulls', True)
         self.chunk_size = kwargs.get('chunk_size', 100000)
@@ -28,17 +27,9 @@ class CsvOptions(OutputOptions):
         super().__init__(**kwargs)
         self.compress_using_gzip = kwargs.get('compress_using_gzip', False)
         self.do_not_modify_source = kwargs.get('do_not_modify_source', True)
-        self.use_pantab = kwargs.get('use_pantab', True)
-
-
-class HyperOptions(OutputOptions):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.table = kwargs.get('table', 'Extract')
-        self.schema = kwargs.get('schema', 'Extract')
 
 
 class ExcelOptions(OutputOptions):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.template_path = kwargs.get('template_path', 'excel_template.xlsx')
+        self.template_path = kwargs.get('template_path', '../../excel_template.xlsx')

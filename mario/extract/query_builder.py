@@ -1,17 +1,31 @@
 import logging
 from copy import copy
-from typing import List
 
 from pypika import Table, Criterion, PostgreSQLQuery as Query, functions as fn, Parameter
 
-from mario.data_extractor import Configuration
-from mario.dataset_specification import DatasetSpecification
+from mario.extract.data_extractor import Configuration
+from mario.dataset_specification import DatasetSpecification, Measure
 from mario.metadata import Metadata
 from mario.mapping import FieldMapping
 from mario.utils import to_snake_case
 
 logger = logging.getLogger(__name__)
 
+
+def build_query(
+        configuration: Configuration,
+        dataset_specification: DatasetSpecification,
+        metadata: Metadata) -> list:
+    logger.info("Building query")
+    if configuration.query_builder is not None:
+        query_builder: QueryBuilder = configuration.query_builder(
+            configuration=configuration,
+            metadata=metadata,
+            dataset_specification=dataset_specification)
+        query,parameters = query_builder.create_query()
+        return [query, parameters]
+    else:
+        raise NotImplementedError
 
 def get_formatted_query(query, params):
     formatted_query = copy(query)
@@ -33,16 +47,12 @@ class QueryBuilder:
         self.configuration = configuration
         self.metadata = metadata
         self.dataset_specification = dataset_specification
-        items = dataset_specification.items
-        if dataset_specification.constraints:
-            for constraint in dataset_specification.constraints:
-                items.append(constraint.item)
-        self.mapping = FieldMapping(query_format=configuration.query_format, items=items)
+        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.get_item_names(include_constraints=True))
 
-    def create_query(self) -> [str, List[any]]:
+    def create_query(self) -> list:
         raise NotImplementedError
 
-    def create_totals_query(self, measure=None) -> [str, List[any]]:
+    def create_totals_query(self, measure: Measure | None = None):
         raise NotImplementedError
 
 
@@ -60,16 +70,22 @@ class ViewBasedQueryBuilder(QueryBuilder):
             metadata=metadata
         )
 
-    def create_totals_query(self, measure=None) -> [str, List[any]]:
+    def create_totals_query(self, measure: Measure | None = None):
+        assert self.configuration.view
+        assert self.configuration.schema
+
         if measure is None:
             _sql = f'SELECT COUNT(*) FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
         else:
-            _sql = f'SELECT SUM("'+self.mapping.as_physical[measure]+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+            _sql = f'SELECT SUM("'+self.mapping.as_physical[measure.name]+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
 
         _params = []
         return [_sql, _params]
 
-    def create_query(self) -> [str, List[any]]:
+    def create_query(self) -> list:
+        assert self.configuration.view
+        assert self.configuration.schema
+
         _sql = 'SELECT * FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
         _params = []
         return [_sql, _params]
@@ -88,25 +104,16 @@ class SubsetQueryBuilder(QueryBuilder):
             dataset_specification=dataset_specification,
             metadata=metadata
         )
+        assert self.configuration.view
+        assert self.configuration.schema
+
         self.table = Table(self.configuration.view, schema=self.configuration.schema)
-        self.years = self.dataset_specification.get_property('years')
-        self.onward_use_category = self.dataset_specification.get_property('onwardUseCategory')
+        self.years = self.dataset_specification.get_property(DatasetSpecification.YEARS)
+        self.onward_use_category = self.dataset_specification.get_property(DatasetSpecification.ONWARD_USE)
         logger.debug("Query builder using table " + str(self.table))
 
-    def contains_subject(self) -> bool:
-        for item in self.dataset_specification.items:
-            meta = self.metadata.get_metadata(item)
-            if meta.get_property('groups') is not None:
-                if 'subject' in meta.get_property('groups'):
-                    return True
-        return False
 
-    def __get_measure_label__(self, measure:str):
-        if measure in ['FPE', 'FTE'] and not self.contains_subject():
-            return 'Count'
-        return measure
-
-    def create_totals_query(self, measure=None) -> [str, List[any]]:
+    def create_totals_query(self, measure: Measure | None = None):
         """
         Constructs a 'total only' query by combining the selections and constraints.
         :return: an array containing the query prepared statement, and the parameters
@@ -115,16 +122,16 @@ class SubsetQueryBuilder(QueryBuilder):
         if measure is None:
             measures.append(fn.Count('*', 'Count'))
         else:
-            measure_label = self.__get_measure_label__(measure)
-            measure = self.mapping.as_physical[measure]
-            measures.append(fn.Sum(self.table[measure], measure_label))
+            measure_label = measure.label or measure.name
+            measure_phys = self.mapping.as_physical[measure.name]
+            measures.append(fn.Sum(self.table[measure_phys], measure_label))
 
         q = Query().from_(self.table).select(*measures)
 
         q, parameters = self.create_constraints(q)
         return [q.get_sql(), parameters]
 
-    def create_query(self) -> [str, List[any]]:
+    def create_query(self):
         """
         Constructs the query by combining the selections and constraints.
         :return: an array containing the query prepared statement, and the parameters
@@ -133,16 +140,19 @@ class SubsetQueryBuilder(QueryBuilder):
         select_fields = []
         for field in self.dataset_specification.items:
             # Don't include calculated fields
-            meta = self.metadata.get_metadata(field)
+            name = field
+            if isinstance(field, Measure):
+                name = field.name
+            meta = self.metadata.get_metadata(name)
             if not meta.get_property('formula'):
-                select_fields.append(self.mapping.as_physical[field])
+                select_fields.append(self.mapping.as_physical[name])
         group_fields = select_fields.copy()
 
         # remove measures from regular select
         measures = []
         for measure_field in self.dataset_specification.measures:
-            measure_label = self.__get_measure_label__(measure_field)
-            measure = self.mapping.as_physical[measure_field]
+            measure_label = measure_field.label or measure_field.name
+            measure = self.mapping.as_physical[measure_field.name]
             if measure in select_fields:
                 select_fields.remove(measure)
                 group_fields.remove(measure)

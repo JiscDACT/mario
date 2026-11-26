@@ -4,6 +4,7 @@ import tempfile
 
 import pandas as pd
 
+from mario.metadata import Metadata
 from mario.utils import to_snake_case
 
 
@@ -12,21 +13,26 @@ class FieldMapping:
     Utility class for holding a set of logical-to-physical item mappings
     """
 
-    def __init__(self, query_format, items: list[str]):
+    def __init__(self, query_format, items: list[str], metadata: Metadata | None = None):
         self._format = query_format
 
         self.as_physical = {}
         self.as_logical = {}
+        self.metadata = metadata
 
         for item in items:
             self.as_physical[item] = self.map_item(item)
             self.as_logical[self.map_item(item)] = item
 
     def map_item(self, item):
-        if self._format is None:
-            return item
+        # Lookup physical field name from metadata, if present
+        if self.metadata:
+            meta = self.metadata.get_metadata(item)
+            if meta and meta.get_property('source_field_name'):
+                item = meta.get_property('source_field_name')
         if self._format == 'snake_case':
             return to_snake_case(item)
+        return item
 
     def df_to_logical(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -43,7 +49,7 @@ def rewrite_csv_header_with_fieldmapping(local_path, field_mapping):
     all remaining lines without loading the file into memory.
     """
     # Create a temp file in the same directory (safer for atomic replace)
-    dir_name = os.path.dirname(local_path)
+    dir_name = str(os.path.dirname(local_path))
     fd, temp_path = tempfile.mkstemp(dir=dir_name)
     os.close(fd)
 

@@ -1,9 +1,25 @@
+from pathlib import Path
+
 import pandas as pd
 import logging
 
+from mario.dataset_specification import DatasetSpecification
+from mario.extract.data_extractor import Extractor
 from mario.metadata import Item, Metadata
+from mario.mapping import FieldMapping
 
 logger = logging.getLogger(__name__)
+
+
+class CsvExtractor(Extractor):
+
+    def extract(self) -> pd.DataFrame:
+        return load_csv(
+            filepath_or_buffer=self.configuration.file_path,
+            dataset_specification=self.dataset_specification,
+            metadata=self.metadata,
+            mapping=self.mapping
+        )
 
 
 INT_TYPES = {"Int16", "Int32", "Int64"}
@@ -108,38 +124,42 @@ def enforce_schema(df: pd.DataFrame, column_types: dict[str, str]) -> pd.DataFra
 
     return df
 
+def minimise_df(df: pd.DataFrame, dataset_specification: DatasetSpecification):
+    valid_columns = set(
+        dataset_specification.get_item_names(include_constraints=False)
+    )
+    return df[[col for col in df.columns if col in valid_columns]]
 
-def hyper_to_df(
-        rows: list,
-        columns: list[str],
-        column_types: dict[str, str] | None,
-) -> pd.DataFrame:
+
+def load_csv_with_types(
+        filepath_or_buffer,
+        column_types: dict[str, str],
+):
     """
-    Converts Hyper rows to Pandas DataFrame with strict type enforcement.
-    """
-    df = pd.DataFrame(rows, columns=columns)
-    if not column_types:
-        return df
-
-    return enforce_schema(df, column_types)
-
-
-def csv_to_df(file_path: str, column_types: dict[str, str]) -> pd.DataFrame:
-    """
-    Converts CSV to Pandas DataFrame with strict type enforcement.
+    Loads a CSV file into a Pandas DataFrame, with type enforcement,
+    :param filepath_or_buffer: filepath or buffer to load
+    :param column_types: dict of column types to use
+    :return: DataFrame
     """
     import csv
 
-    with open(file_path, newline="") as f:
-        csv_columns = next(csv.reader(f))
+    # Read columns and types from CSV file or buffer
+    if isinstance(filepath_or_buffer, (str, Path)):
+        with open(filepath_or_buffer, newline="") as f:
+            csv_columns = next(csv.reader(f))
+    else:
+        position = filepath_or_buffer.tell()
+        csv_columns = next(csv.reader(filepath_or_buffer))
+        filepath_or_buffer.seek(position)
+    _column_types = {k: v for k, v in column_types.items() if k in csv_columns}
 
-    column_types = {k: v for k, v in column_types.items() if k in csv_columns}
+    # Set to values where given
+    for _col, _type in column_types.items():
+        _column_types[_col] = _type
 
+    # Create the final column type mappings and date column list
     safe_dtype_map = {}
     date_cols = []
-
-    # We read in only types that can't raise errors, but enforce
-    # strict types on output
     for col, dtype in column_types.items():
         if dtype in SAFE_EARLY_TYPES:
             safe_dtype_map[col] = dtype
@@ -147,10 +167,55 @@ def csv_to_df(file_path: str, column_types: dict[str, str]) -> pd.DataFrame:
             date_cols.append(col)
 
     df = pd.read_csv(
-        file_path,
+        filepath_or_buffer,
         dtype=safe_dtype_map if safe_dtype_map else None,
         parse_dates=date_cols if date_cols else None,
     )
 
-    return enforce_schema(df, column_types)
+    df = enforce_schema(df, column_types)
 
+    return df
+
+
+def load_csv(filepath_or_buffer,
+             dataset_specification: DatasetSpecification,
+             metadata: Metadata,
+             mapping: FieldMapping | None = None):
+    """
+    Loads a CSV file into a Pandas DataFrame, with type enforcement,
+    and maps the returned columns using a mapping if supplied
+    :param filepath_or_buffer:
+    :param dataset_specification:
+    :param metadata:
+    :param mapping:
+    :return:
+    """
+    # Read columns and types from metadata
+    column_types = {}
+    for item in dataset_specification.items:
+        meta = metadata.get_metadata(item)
+        if meta:
+            name = meta.name
+            if mapping:
+                name = mapping.map_item(name)
+            column_types[name] = meta.get_property('format')
+
+    df = load_csv_with_types(
+        filepath_or_buffer,
+        column_types,
+    )
+
+    # Strip spaces from input columns
+    df.columns = [c.strip() for c in df.columns]
+
+    # Map physical to logical column names
+    if mapping:
+        df = mapping.df_to_logical(df)
+
+    # Strip spaces from output columns
+    df.columns = [c.strip() for c in df.columns]
+
+    # Remove columns not in dataset spec
+    df = minimise_df(df, dataset_specification)
+
+    return df

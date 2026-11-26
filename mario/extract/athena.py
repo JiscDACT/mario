@@ -7,9 +7,12 @@ import re
 import awswrangler as wr
 from pyathena import connect
 
-from mario.data_extractor import GET_TOTAL_WITHOUT_MEASURE, Configuration, DataExtractor
-from mario.mapping import rewrite_csv_header_with_fieldmapping
-from mario.options import CsvOptions
+from mario.extract.configuration import Configuration
+from mario.extract.query_builder import build_query
+from mario.extract.sql import SqlExtractor
+from mario.extract.streaming import StreamingDataExtractor
+from mario.mapping import rewrite_csv_header_with_fieldmapping, FieldMapping
+from extract.options import CsvOptions
 from mario.utils import gzip_file
 
 logger = logging.getLogger(__name__)
@@ -29,14 +32,32 @@ class AthenaConfiguration(Configuration):
         self.query_format = 'snake_case'
 
 
-class AthenaDataExtractor(DataExtractor):
+class AthenaDataExtractor(StreamingDataExtractor):
     """
     Streaming extractor using Athena + PyAthena.
     Extends StreamingDataExtractor; only get_connection() is Athena-specific.
     """
 
     def __init__(self, configuration: AthenaConfiguration, dataset_specification, metadata):
-        super().__init__(configuration, dataset_specification, metadata)
+        mapping = FieldMapping(
+            query_format=configuration.query_format,
+            items=dataset_specification.get_item_names(),
+            metadata=metadata
+        )
+
+        extractor = SqlExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping
+        )
+
+        super().__init__(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            extractor=extractor
+        )
         self.configuration = configuration
 
     def get_connection(self):
@@ -59,39 +80,6 @@ class AthenaDataExtractor(DataExtractor):
             catalog_name=cfg.catalog
         )
 
-    def __get_total__(self, measure):
-        from pandas import read_sql
-        if self.configuration.query_builder is not None:
-            from mario.query_builder import QueryBuilder
-            logger.info("Building totals query")
-            query_builder: QueryBuilder = self.configuration.query_builder(
-                configuration=self.configuration,
-                metadata=self.metadata,
-                dataset_specification=self.dataset_specification)
-            totals_query = query_builder.create_totals_query(measure=measure)
-        else:
-            raise NotImplementedError
-
-        totals_df = read_sql(totals_query[0], self.get_connection(), params=totals_query[1])
-        return totals_df.iat[0, 0]
-
-    def get_row_count(self):
-        return self.__get_total__(None)
-
-    def get_total(self, measure=None):
-        """
-        For totals when streaming data we need to run a totals SQL query separate
-        from the main query and use the results of this
-        :return: the total value of the query
-        NOTE this is a direct copy from StreamingDataExtractor
-        """
-        if measure is None:
-            logger.warning(GET_TOTAL_WITHOUT_MEASURE)
-        measure = self.__get_measure__(measure)
-        if measure is None:
-            return self.get_row_count()
-        return self.__get_total__(measure)
-
     def run_query(self) -> str:
         """
         Runs the SQL query in Athena and returns the
@@ -101,8 +89,11 @@ class AthenaDataExtractor(DataExtractor):
         import boto3
 
         # Build SQL
-        self.__build_query__()
-        raw_sql, parameters = self._query
+        raw_sql, parameters = build_query(
+            configuration=self.configuration,
+            dataset_specification=self.dataset_specification,
+            metadata=self.metadata,
+        )
         sql = interpolate_athena_sql(raw_sql, parameters)
         cfg = self.configuration
 
@@ -121,6 +112,11 @@ class AthenaDataExtractor(DataExtractor):
         s3_uri = meta["QueryExecution"]["ResultConfiguration"]["OutputLocation"]
 
         return s3_uri
+
+    def save_data_as_parquet(self, file_path: str, **kwargs):
+        raise NotImplementedError(
+            "Athena parquet export not yet implemented"
+        )
 
     def save_data_as_csv(self, file_path: str, **kwargs):
         """
