@@ -1,3 +1,5 @@
 output
 *.log
 .idea
+.env
+venv

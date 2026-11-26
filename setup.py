@@ -1,9 +1,9 @@
-from setuptools import setup
+from setuptools import setup, find_packages
 
 setup(
     name='mario-pipeline-tools',
-    version='0.69',
-    packages=['mario'],
+    version='2.0',
+    packages=find_packages(include=['mario', 'mario.*']),
     url='https://github.com/JiscDACT/mario',
     license='all rights reserved',
     author='scottbw',
@@ -24,7 +24,6 @@ setup(
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
-        'Tableau': ['pantab', 'tableauhyperapi', 'tableau-builder==0.18'],
-        'Athena': ['pyathena', 'awswrangler', 'boto3']
+        'Athena': ['pyathena', 'awswrangler', 'boto3', 'requests-aws4auth', 'requests']
     }
 )
