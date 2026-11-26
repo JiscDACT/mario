@@ -1,9 +1,7 @@
-from typing import List
-
-from mario.data_extractor import Configuration
+from extract.data_extractor import Configuration
 from mario.dataset_specification import DatasetSpecification
 from mario.metadata import Metadata
-from mario.query_builder import QueryBuilder
+from extract.query_builder import QueryBuilder
 
 
 class MockQueryBuilder(QueryBuilder):
@@ -15,5 +13,5 @@ class MockQueryBuilder(QueryBuilder):
                  ):
         self.sql = 'SELECT * FROM (SELECT TOP 10 name FROM sys.tables) as tmp'
 
-    def create_query(self) -> [str, List[any]]:
+    def create_query(self):
         return [self.sql, []]

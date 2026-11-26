@@ -4,7 +4,7 @@ import tempfile
 import pytest
 
 from mario.metadata import Metadata, Item
-from mario.validation import ManifestValidator
+from mario.manifest import ManifestValidator
 
 
 def get_validator():
@@ -52,7 +52,7 @@ def get_valid_manifest():
                 "aggregation": "sum"
             }
         ],
-        "years": ["2020/21"],
+        "years": "2020/21",
         "constraints": [
             {
                 "item": "Sex",
@@ -69,6 +69,7 @@ def create_manifest_file(manifest):
         encoding="utf-8"
     )
     json.dump(manifest, temp_file)
+    temp_file.flush()
     temp_file.close()
     return temp_file.name
 
@@ -169,12 +170,12 @@ def test_invalid_aggregation():
     manifest["measures"] = [
         {
             "name": "Student Count",
-            "aggregation": "median"
+            "aggregation": "meridian"
         }
     ]
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
-    assert ("Measure at index 0 has unsupported aggregation 'median'" in errors)
+    assert ("Measure Student Count has unsupported aggregation 'meridian'" in errors)
     os.remove(manifest_path)
 
 def test_constraint_missing_allowed_values():
@@ -201,7 +202,7 @@ def test_constraint_empty_allowed_values():
     ]
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
-    assert ("Constraint at index 0 has no allowedValues" in errors)
+    assert ("Constraint at index 0 is missing 'allowedValues'" in errors)
     os.remove(manifest_path)
 
 def test_constraint_domain_validation():
@@ -218,8 +219,10 @@ def test_constraint_domain_validation():
     assert "'Other' is not in domain of 'Sex'" in errors
     os.remove(manifest_path)
 
-@pytest.mark.parametrize("format_name",["csv","excel","excel pivot",
-        "parquet","csv codes only","excel codes only","parquet codes only"])
+@pytest.mark.parametrize("format_name",["CSV - Labelled", "CSV - Unlabelled", "Text - Labelled",
+                                                     "Text - Unlabelled",
+                                                     "Excel", "Excel - Pivot", "Parquet - Labelled",
+                                                     "Parquet - Unlabelled"])
 def test_valid_formats(format_name):
     validator = get_validator()
     manifest = get_valid_manifest()
@@ -235,7 +238,7 @@ def test_invalid_format():
     manifest["format"] = "banana"
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
-    assert "Unsupported format 'banana'" in errors
+    assert "Invalid value 'banana' for property 'format'" in errors
     os.remove(manifest_path)
 
 def test_invalid_format_type():
@@ -244,7 +247,7 @@ def test_invalid_format_type():
     manifest["format"] = 123
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
-    assert ("Property 'format' must be a string or list" in errors)
+    assert ("Invalid value '123' for property 'format'" in errors)
     os.remove(manifest_path)
 
 def test_constraint_unknown_metadata_item():
@@ -264,13 +267,13 @@ def test_constraint_unknown_metadata_item():
 def test_year_scope_validation_prior():
     validator = get_validator()
     manifest = get_valid_manifest()
-    manifest["years"] = ["2024/25"]
+    manifest["years"] = "2024/25"
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
     assert len(errors) == 0
     assert (
         "'Sex' is not available for requested year(s): "
-        "2024/25. Valid scope is '(2021/22 and prior)'"
+        "2024. Valid scope is '(2021/22 and prior)'"
         in warnings)
     os.remove(manifest_path)
 
@@ -278,12 +281,12 @@ def test_year_scope_validation_onwards():
     validator = get_validator()
     manifest = get_valid_manifest()
     manifest["dimensions"] = ["Region"]
-    manifest["years"] = ["2017/18"]
+    manifest["years"] = "2017/18"
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
     assert (
         "'Region' is not available for requested year(s): "
-        "2017/18. Valid scope is '(2018/19 onwards)'"
+        "2017. Valid scope is '(2018/19 onwards)'"
         in warnings)
     os.remove(manifest_path)
 
@@ -291,7 +294,7 @@ def test_year_scope_validation_valid():
     validator = get_validator()
     manifest = get_valid_manifest()
     manifest["dimensions"] = ["Region"]
-    manifest["years"] = ["2024/25"]
+    manifest["years"] = "2024/25"
     manifest_path = create_manifest_file(manifest)
     errors, warnings = validator.validate(manifest_path)
     assert errors == []

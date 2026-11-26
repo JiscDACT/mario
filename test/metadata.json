@@ -6,7 +6,7 @@
       {
         "name": "Order Identifier",
         "description": "The identifier for the order",
-        "physical_column_name": "Order ID",
+        "source_field_name": "Order ID",
         "pattern": "(US|CA)-20\\d\\d-\\d{6}"
       },
       {
@@ -22,7 +22,7 @@
       {
         "name": "Ship Date",
         "description": "Date of shipping",
-        "datatype": "date",
+        "format": "date",
         "groups": [
           "Shipping"
         ]
@@ -111,23 +111,23 @@
         "description": "Profit Ratio",
         "formula": "SUM([Profit])/SUM([Sales])",
         "default_format": "p0.00%",
-        "datatype": "double"
+        "f": "double"
       },
       {
         "name": "Sales",
         "description": "Sales",
-        "datatype": "double"
+        "format": "double"
       },
       {
         "name": "Profit",
         "description": "Profit",
         "default_format": "C2057%",
-        "datatype": "double"
+        "format": "double"
       },
       {
         "name": "Discount",
         "description": "Discount",
-        "datatype": "double",
+        "format": "double",
         "range": [0.0, 1.0]
       }
     ]
