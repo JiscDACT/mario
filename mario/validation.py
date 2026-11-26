@@ -1,11 +1,12 @@
-import json
 import logging
 from enum import Enum
 
-from mario.data_extractor import Configuration
-from mario.dataset_specification import DatasetSpecification
-from mario.mapping import FieldMapping
-from mario.metadata import Metadata, Item
+import metadata
+from extract.data_extractor import Configuration
+from mario.dataset_specification import DatasetSpecification, Measure
+from mapping import FieldMapping
+from mario.metadata import Metadata
+from metadata import Item
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +41,9 @@ class Validator:
 
     def __get_column_name__(self, item: Item):
         """ Returns the column name for a metadata item"""
-        if item.get_property('output_name') is not None:
-            return item.get_property('output_name')
-        elif item.get_property('physical_column_name') is not None:
-            return item.get_property('physical_column_name')
-        else:
-            return item.name
+        if item.get_property(metadata.Item.FIELD_NAME) is not None:
+            return item.get_property(metadata.Item.FIELD_NAME)
+        return item.name
 
     def __get_column_data_type__(self, item: Item):
         """ Returns the type of a metadata item from the data"""
@@ -212,6 +210,8 @@ class Validator:
                         self.warnings.append(f"Validation warning: '{item.name}' has no quality rules.")
 
     def validate_data_item(self, item, allow_nulls=True):
+        if isinstance(item, Measure):
+            item = item.name
         metadata = self.metadata.get_metadata(item)
         if self.check_column_present(metadata):
             self.check_nulls(metadata, allow_nulls)
@@ -249,202 +249,6 @@ class Validator:
         return True
 
 
-class ManifestValidator:
-    """
-    Validates a manifest.json against the expected manifest specification.
-    """
-    REQUIRED_PROPERTIES = [ "requested_by","datasource","name",
-        "scope","context","dimensions","measures"]
-
-    EXPECTED_TYPES = {
-        "requested_by": str,"datasource": str,
-        "order_reference": int,"customer_reference": str,"access_until": str,
-        "item_number": int,"onwardsUseCategory": int,"name": str,"scope": str,
-        "context": str,"dimensions": list,"measures": list,"constraints": list,
-        "transformations": list,"years": list}
-
-    VALID_FORMATS = ["CSV - Labelled","CSV - Unlabelled","Text - Labelled","Text - Unlabelled",
-                     "Excel","Excel - Pivot", "Parquet - Labelled", "Parquet - Unlabelled"]
-
-    VALID_AGGREGATIONS = ["sum","avg","min","max","count"]
-
-    def __init__(self, metadata: Metadata = None):
-        self.metadata = metadata
-        self.errors = []
-        self.warnings = []
-
-    def validate(self, manifest_path: str):
-        """Validates a manifest and returns any errors or warnings."""
-        self.errors = []
-        self.warnings = []
-
-        with open(manifest_path, mode="r", encoding="utf-8") as source_file:
-            manifest = json.load(source_file)
-
-        self.check_required_properties(manifest)
-        self.check_property_types(manifest)
-        self.check_format(manifest)
-        self.check_dimensions(manifest)
-        self.check_measures(manifest)
-        self.check_measure_definitions(manifest)
-        self.check_constraint_definitions(manifest)
-
-        if self.metadata is not None:
-            self.check_constraint_domains(manifest)
-            self.check_year_scope(manifest)
-
-        for warning in self.warnings:
-            logger.warning("Manifest validation warning: %s", warning)
-
-        for validation_error in self.errors:
-            logger.error("Manifest validation error: %s", validation_error)
-        return self.errors, self.warnings
-
-    def check_required_properties(self, manifest):
-        """Checks that all mandatory manifest properties are present."""
-        for property_name in self.REQUIRED_PROPERTIES:
-            if property_name not in manifest:
-                self.errors.append(f"Missing required property '{property_name}'")
-
-    def check_format(self, manifest):
-        """Checks that format contains valid supported values."""
-        if "format" not in manifest:
-            return
-        formats = manifest["format"]
-        if isinstance(formats, str):
-            formats = [formats]
-        elif not isinstance(formats, list):
-            self.errors.append("Property 'format' must be a string or list")
-            return
-        for format_name in formats:
-            if format_name not in self.VALID_FORMATS:
-                self.errors.append(f"Unsupported format '{format_name}'")
-
-    def check_property_types(self, manifest):
-        """Checks that manifest properties are of the expected data types."""
-        for property_name, expected_type in self.EXPECTED_TYPES.items():
-            if property_name not in manifest:
-                continue
-            if not isinstance(manifest[property_name], expected_type):
-                self.errors.append(f"Property '{property_name}' must be of type '{expected_type.__name__}'")
-
-    def check_dimensions(self, manifest):
-        """Checks that at least one dimension has been specified."""
-        dimensions = manifest.get("dimensions", [])
-        if not dimensions:
-            self.errors.append("No dimensions specified")
-            return
-        duplicate_dimensions = {
-            dimension
-            for dimension in dimensions
-            if dimensions.count(dimension) > 1}
-        for dimension in duplicate_dimensions:
-            self.errors.append(f"Duplicate dimension '{dimension}' specified")
-
-    def check_measures(self, manifest):
-        """Checks that at least one measure has been specified."""
-        measures = manifest.get("measures", [])
-        if not measures:
-            self.errors.append("No measures specified")
-
-    def check_measure_definitions(self, manifest):
-        """Checks that measures contain the required properties."""
-        measures = manifest.get("measures", [])
-        for index, measure in enumerate(measures):
-            if not isinstance(measure, dict):
-                self.errors.append(f"Measure at index {index} must be an object")
-                continue
-            if "name" not in measure:
-                self.errors.append(f"Measure at index {index} is missing 'name'")
-            aggregation = measure.get("aggregation")
-            if aggregation not in [None, ""] and aggregation not in self.VALID_AGGREGATIONS:
-                self.errors.append(f"Measure at index {index} has unsupported aggregation '{aggregation}'")
-
-    def check_constraint_definitions(self, manifest):
-        """Checks that constraints contain the required properties."""
-        constraints = manifest.get("constraints", [])
-        for index, constraint in enumerate(constraints):
-            if not isinstance(constraint, dict):
-                self.errors.append(f"Constraint at index {index} must be an object")
-                continue
-            if "item" not in constraint:
-                self.errors.append(f"Constraint at index {index} is missing 'item'")
-            if "allowedValues" not in constraint:
-                self.errors.append(f"Constraint at index {index} is missing 'allowedValues'")
-            elif not constraint["allowedValues"]:
-                self.errors.append(f"Constraint at index {index} has no allowedValues")
-
-    def check_constraint_domains(self, manifest):
-        """Checks that constraint values exist within the item's valid domain."""
-        constraints = manifest.get("constraints", [])
-        for constraint in constraints:
-            item_name = constraint.get("item")
-            allowed_values = constraint.get("allowedValues", [])
-            if item_name is None:
-                continue
-            metadata_item = self.metadata.get_metadata(item_name)
-            if metadata_item is None:
-                self.errors.append(f"Constraint item '{item_name}' does not exist in metadata")
-                continue
-            domain = metadata_item.get_property("domain")
-            if not domain:
-                continue
-            for value in allowed_values:
-                if value not in domain:
-                    self.errors.append(f"'{value}' is not in domain of '{item_name}'")
-
-    def __get_year_start__(self, year_string: str):
-        """Converts 2021/22 into 2021."""
-        return int(year_string.split("/")[0])
-
-    def __year_in_scope__(self, requested_year: str, metadata_scope):
-        """Returns True if the requested year falls within the metadata scope."""
-        # Handle string-based year scope
-        if isinstance(metadata_scope, str):
-            requested_start = self.__get_year_start__(requested_year)
-            scope = metadata_scope.strip("()")
-            if "and prior" in scope:
-                end_year = self.__get_year_start__(scope.replace(" and prior", ""))
-                return requested_start <= end_year
-            if "onwards" in scope:
-                start_year = self.__get_year_start__(scope.replace(" onwards", ""))
-                return requested_start >= start_year
-            self.warnings.append(
-                f"Unable to validate year scope '{metadata_scope}' "
-                f"because the format is not recognised")
-            return True
-        # Handle explicit list of supported years
-        if isinstance(metadata_scope, list):
-            return requested_year in metadata_scope
-        # Handle unsupported metadata types
-        self.warnings.append(f"Unable to validate year scope '{metadata_scope}' "
-            f"because it is neither a string nor a list")
-        return True
-
-    def check_year_scope(self, manifest):
-        """Checks whether selected dimensions are valid for requested years."""
-        requested_years = manifest.get("years", [])
-        if not requested_years:
-            return
-        dimensions = manifest.get("dimensions", [])
-        for dimension in dimensions:
-            metadata_item = self.metadata.get_metadata(dimension)
-            if metadata_item is None:
-                continue
-            metadata_year_scope = metadata_item.get_property("years")
-            if not metadata_year_scope:
-                self.warnings.append(f"Unable to validate year scope for '{dimension}' because no metadata year scope was provided")
-                continue
-            invalid_years = []
-            for year in requested_years:
-                if not self.__year_in_scope__(year, metadata_year_scope):
-                    invalid_years.append(year)
-            if invalid_years:
-                self.warnings.append(
-                    f"'{dimension}' is not available for requested year(s): "
-                    f"{', '.join(invalid_years)}. Valid scope is "
-                    f"'{metadata_year_scope}'")
-
 class DataFrameValidator(Validator):
     """
     A validator for Pandas Dataframes, or data extractors that
@@ -459,7 +263,7 @@ class DataFrameValidator(Validator):
         self.data = data
 
     def __get_column_data_type__(self, item: Item):
-        column = self.__get_column_name__(item)
+        column = item.name
         data_type = str(self.data[column].dtype).lower()
         if data_type in ['category', 'string']:
             return DataTypes.TEXT
@@ -477,12 +281,12 @@ class DataFrameValidator(Validator):
 
     def __get_column_values__(self, item: Item):
         import pandas as pd
-        column = self.__get_column_name__(item)
+        column = item.name
         values = self.data[column].replace({pd.NA: None}).unique()
         return list(values)
 
     def __get_minimum_maximum_values__(self, item:Item):
-        column = self.__get_column_name__(item)
+        column = item.name
         data_min = self.data[column].min()
         data_max = self.data[column].max()
         return data_min, data_max
@@ -493,7 +297,7 @@ class DataFrameValidator(Validator):
 
     def check_column_present(self, item: Item):
         if item.get_property('formula') is None:
-            column = self.__get_column_name__(item)
+            column = item.name
             if column not in self.data.columns:
                 self.errors.append(f"Validation error: '{item.name}' in specification is missing from dataset")
                 return False
@@ -501,113 +305,8 @@ class DataFrameValidator(Validator):
         return False
 
     def __get_column_with_segmentation__(self, item:Item, segmentation: str):
-        column = self.__get_column_name__(item)
+        column = item.name
         return self.data.groupby(segmentation)[column].nunique()
-
-
-class HyperValidator(Validator):
-    """
-    A validator for hyper files
-    """
-
-    def __init__(self,
-                 dataset_specification: DatasetSpecification,
-                 metadata: Metadata,
-                 hyper_file_path
-                 ):
-        super().__init__(dataset_specification, metadata)
-        from mario.hyper_utils import get_default_table_and_schema
-        self.hyper_file_path = hyper_file_path
-        schema, table = get_default_table_and_schema(self.hyper_file_path)
-        self.table = table
-        self.schema = schema
-
-    def __get_data_for_hierarchy__(self, name):
-        from pantab import frame_from_hyper_query
-
-        fields = ', '.join(f'"{s}"' for s in self.metadata.get_hierarchy(name))
-
-        query = f"""
-            SELECT {fields}
-            FROM "{self.schema}"."{self.table}"
-            GROUP BY {fields}
-        """
-
-        results_df = frame_from_hyper_query(self.hyper_file_path, query)
-        return results_df
-
-    def __get_column_with_segmentation__(self, item: Item, segmentation: str):
-        from pantab import frame_from_hyper_query
-
-        column = self.__get_column_name__(item)
-
-        query = f"""
-            SELECT COUNT(DISTINCT "{column}")
-            FROM "{self.schema}"."{self.table}"
-            GROUP BY "{segmentation}"
-        """
-
-        results_df = frame_from_hyper_query(self.hyper_file_path, query)
-        return results_df
-
-
-
-    def check_column_present(self, item: Item):
-        column = self.__get_column_name__(item)
-        from mario.hyper_utils import check_column_exists
-        if item.get_property('formula') is None:
-            if not check_column_exists(
-                    hyper_file_path=self.hyper_file_path,
-                    column=column,
-                    table=self.table,
-                    schema=self.schema
-            ):
-                self.errors.append(f"Validation error: '{item.name}' in specification is missing from dataset")
-                return False
-            return True
-        return False
-
-    def __get_column_data_type__(self, item: Item):
-        from mario.hyper_utils import get_table
-        from tableauhyperapi import TypeTag
-        column = self.__get_column_name__(item)
-        table = get_table(hyper_path=self.hyper_file_path, table=self.table, schema=self.schema)
-        datatype = table.get_column_by_name(column).type.tag
-        if datatype in [TypeTag.TEXT, TypeTag.CHAR]:
-            return DataTypes.TEXT
-        if datatype in [TypeTag.BIG_INT, TypeTag.INT, TypeTag.SMALL_INT]:
-            return DataTypes.INT
-        if datatype in [TypeTag.DOUBLE, TypeTag.NUMERIC]:
-            return DataTypes.DOUBLE
-        if datatype in [TypeTag.DATE]:
-            return DataTypes.DATE
-        if datatype in [TypeTag.TIMESTAMP, TypeTag.TIMESTAMP_TZ]:
-            return DataTypes.DATETIME
-        return str(datatype)
-
-    def __get_minimum_maximum_values__(self, item):
-        from tableauhyperapi import HyperProcess, Telemetry, Connection
-        column = self.__get_column_name__(item)
-        with HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, 'test') as hyper:
-            with Connection(hyper.endpoint, self.hyper_file_path) as connection:
-                with connection.execute_query(
-                        'SELECT MIN("' + column + '") FROM "' + self.schema + '"."' + self.table + '"') as result:
-                    min_data = [item for row in list(result) for item in row][0]
-                with connection.execute_query(
-                        'SELECT MAX("' + column + '") FROM "' + self.schema + '"."' + self.table + '"') as result:
-                    max_data = [item for row in list(result) for item in row][0]
-        return min_data, max_data
-
-    def __get_column_values__(self, item: Item):
-        from tableauhyperapi import HyperProcess, Telemetry, Connection
-        column = self.__get_column_name__(item)
-        with HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, 'test') as hyper:
-            with Connection(hyper.endpoint, self.hyper_file_path) as connection:
-                with connection.execute_query(
-                        'SELECT DISTINCT "' + column + '" FROM "' + self.schema + '"."' + self.table + '"') as result:
-                    rows = list(result)
-                    hyper_domain = [item for row in rows for item in row]
-        return hyper_domain
 
 
 class SqlValidator(Validator):
@@ -624,17 +323,14 @@ class SqlValidator(Validator):
             self.connection = self.__get_connection__(configuration.connection_string)
         self.schema = configuration.schema
         self.view = configuration.view
-        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.items)
+        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.get_item_names())
         self.cached_column_values = {}
 
     def __get_column_name__(self, item: Item):
         """ Returns the column name for a metadata item"""
-        if item.get_property('output_name') is not None:
-            return item.get_property('output_name')
-        elif item.get_property('physical_column_name') is not None:
-            return item.get_property('physical_column_name')
-        else:
-            return self.mapping.as_physical[item.name]
+        if item.get_property(metadata.Item.FIELD_NAME) is not None:
+            return item.get_property(metadata.Item.FIELD_NAME)
+        return self.mapping.as_physical[item.name]
 
     def __get_connection__(self, connection_string: str):
         from sqlalchemy import create_engine
