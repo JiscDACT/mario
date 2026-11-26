@@ -1,14 +1,54 @@
 import json
+import logging
+
 from typing import List
-from mario.base import MarioBase
+
+from dataset_specification import DatasetSpecification, Measure
+from mario.base import MarioBase, Attribute
+
+logger = logging.getLogger(__name__)
 
 
 class Item(MarioBase):
+
+    FIELD_NAME = 'source_field_name'
 
     def __init__(self):
         super().__init__()
         self._name = ''
         self._description = ''
+        self.attributes = {
+            # Common attributes
+            "name": Attribute(str, required=True),
+            "description": Attribute(str, required=True),
+            'scope': Attribute(str, required=True),
+            'context': Attribute(str, required=True),
+            # Metadata attributes
+            'extends': Attribute(str),
+            'groups': Attribute(list),
+            'hierarchies': Attribute(list),
+            'formula': Attribute(str),
+            'measure': Attribute(str),
+            'domain': Attribute(list[str]),
+            'range': Attribute(str),
+            'pattern': Attribute(str),
+            'nullable': Attribute(str),
+            'free_text': Attribute(str),
+            'format': Attribute(str),
+            'default_format': Attribute(str),
+            'semantic_role': Attribute(str),
+            'continuous': Attribute(str),
+            'quality_report_url': Attribute(str),
+            'source_field_name': Attribute(str),
+            'source_field_id': Attribute(str),
+            'definition_url': Attribute(str),
+            'notes': Attribute(str),
+            'complexity': Attribute(str),
+            'dataValue': Attribute(str),
+            'identificationRisk': Attribute(str),
+            'sensitivity': Attribute(str),
+            'special_category': Attribute(str)
+        }
 
     @property
     def name(self):
@@ -38,14 +78,17 @@ class Item(MarioBase):
 
 class Metadata(Item):
 
-    def __init__(self, name: str = None):
+    def __init__(self, name: str = 'Metadata'):
         super().__init__()
         self._items: List[Item] = []
         self.name = name
-        if self.name is None:
-            self.name = 'Metadata'
 
-    def get_metadata(self, name: str):
+    def get_metadata(self, item: str | Measure):
+        if isinstance(item, Measure):
+            name = item.name
+        else:
+            name = item
+
         for item in self._items:
             if item.name == name:
                 return item
@@ -86,7 +129,7 @@ class Metadata(Item):
         item_names_in_order = [item['name'] for item in sorted_items]
         return item_names_in_order
 
-    def save(self, file_path: str = None) -> None:
+    def save(self, file_path: str) -> None:
         json_representation = {
             "collection": {
                 "name": self.name,
@@ -103,23 +146,17 @@ class Metadata(Item):
             json.dump(json_representation, file, default=vars)
 
 
-def metadata_from_json(file_path: str = None) -> Metadata:
+def metadata_from_json(file_path: str) -> Metadata:
     """ Factory method for creating a Metadata instance from a JSON file"""
     metadata = Metadata()
 
     with open(file_path, encoding='utf-8') as metadata_file:
         metadata_json = json.load(metadata_file)
 
-    if 'collection' in metadata_json:
-        collection = metadata_json['collection']
-        metadata.name = collection['name']
-        items = 'items'
-        name = 'name'
-    else:
-        collection = metadata_json['datasource']
-        metadata.name = collection['name']
-        items = 'fields'
-        name = 'fieldName'
+    collection = metadata_json['collection']
+    metadata.name = collection['name']
+    items = 'items'
+    name = 'name'
 
     metadata.add_properties(source=collection, exclude=[name, items])
 
@@ -134,67 +171,34 @@ def metadata_from_json(file_path: str = None) -> Metadata:
     return metadata
 
 
-def metadata_from_manifest(file_path=None) -> Metadata:
-    """ Factory method for creating a Metadata instance from a JSON file in manifest format"""
-    metadata = Metadata()
-
-    with open(file_path, encoding='utf-8') as metadata_file:
-        metadata_json = json.load(metadata_file)
-
-    collection = metadata_json
-    metadata.name = metadata_json['datasource']
-    items = 'items'
-    name = 'fieldName'
-
-    metadata.add_properties(source=collection, exclude=[name, items])
-
-    for item in collection[items]:
-        metadata_item = Item()
-        metadata_item.name = item[name]
-        if 'description' in item:
-            metadata_item.description = item['description']
-        metadata_item.add_properties(source=item, exclude=[name])
-        metadata.add_item(metadata_item)
-
-    # For TDSA manifests, need to also add the measure as an item
-    if 'measure' in metadata_json:
-        measure_metadata_item = Item()
-        measure_metadata_item.name = metadata_json['measure']
-        metadata.add_item(measure_metadata_item)
-
-    return metadata
+def remove_redundant_hierarchies(metadata: Metadata):
+    """
+    Modifies the metadata to remove any hierarchies that contain
+    only one item.
+    """
+    for hierarchy in metadata.get_hierarchies():
+        items = metadata.get_hierarchy(hierarchy)
+        if len(items) == 1:
+            for item in metadata.items:
+                if 'hierarchies' in item.properties:
+                    item.set_property('hierarchies',  [h for h in item.get_property('hierarchies') if h['hierarchy'] != hierarchy])
 
 
-def metadata_from_excel(
-        file_path: str = None,
-        name: str = "Metdata",
-        sheet_name: str = 'Pick list',
-        field_name_column: str = 'Field + Options combined'
-) -> Metadata:
-    """ Factory method for creating a Metadata instance from an Excel file"""
-    import pandas as pd
-    import re
-    pick_list = pd.read_excel(open(file_path, 'rb'), sheet_name=sheet_name, skiprows=1, header=0)
-    pick_list.reset_index()
-    pick_list.fillna('', inplace=True)
-    pick_list.dropna(how='all', axis=1, inplace=True)
+def validate_metadata(dataset_specification: DatasetSpecification, metadata: Metadata) :
+    """ Checks whether the metadata matches the specification"""
+    not_included = []
+    fields = dataset_specification.items
 
-    metadata = Metadata()
-    metadata.name = name
-    metadata.set_property('source', file_path)
-    for index, row in pick_list.iterrows():
-        if isinstance(row[field_name_column], str):
-            data_item = Item()
-            data_item.name = row[field_name_column]
-            for key, value in row.to_dict().items():
-                data_item.set_property(key, value)
-            # Domain splits
-            pattern = re.compile("\\(([^)]*)\\)")
-            found = re.findall(pattern, data_item.name)
-            if found:
-                domain = [x.strip() for x in found[0].split('/')]
-                if len(domain) > 1:
-                    data_item.set_property('domain', domain)
-            metadata.add_item(data_item)
+    for field in fields:
+        try:
+            metadata.get_metadata(field)
+        except ValueError:
+            not_included.append(field)
 
-    return metadata
+    if len(not_included) > 0:
+        logger.error(dataset_specification.name + ": Some metadata is missing")
+        logger.error(not_included)
+        return False
+    else:
+        logger.info(dataset_specification.name + ": All metadata present")
+        return True
