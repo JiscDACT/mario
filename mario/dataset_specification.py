@@ -38,7 +38,7 @@ class DatasetSpecification(MarioBase):
 
     def __init__(self):
         super().__init__()
-        self._name = ''
+        self._name: str = ''
         self._measures: list[Measure] = []
         self._dimensions: list[str] = []
         self._constraints: list[Constraint] = []
@@ -75,7 +75,7 @@ class DatasetSpecification(MarioBase):
 
     @name.setter
     def name(self, name: str):
-        self._name = str
+        self._name = name
 
     @property
     def measures(self) -> list[Measure]:
@@ -228,11 +228,22 @@ def dataset_to_json(dataset: DatasetSpecification):
     json_representation = {
         "name": dataset.name,
         "dimensions": dataset.dimensions,
-        "measures": dataset.measures,
+        "measures": [
+            {
+                "name": measure.name,
+                "aggregation": measure.aggregation,
+                "round_to": measure.round_to if measure.round_to else None,
+                "suppress_below": measure.suppress_below if measure.suppress_below else None,
+                "formula": measure.formula if measure.formula else None,
+                "label": measure.label if measure.label else None,
+            }
+            for measure in dataset.measures
+        ],
         "constraints": [
             {
                 "item": constraint.item,
-                "allowed_values": (
+                # TODO rename later
+                "allowedValues": (
                     constraint.allowed_values
                 )
             }
