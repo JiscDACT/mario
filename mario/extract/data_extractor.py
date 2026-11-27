@@ -168,7 +168,7 @@ class DataExtractor:
         if options.validate:
             self.validate_data(data=data, allow_nulls=options.allow_nulls)
         if options.compress_using_gzip:
-            compression_options = dict(method='gzip')
+            compression_options = {'method': 'gzip'}
             file_path = file_path + '.gz'
         else:
             compression_options = None

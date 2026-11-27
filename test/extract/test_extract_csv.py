@@ -248,13 +248,7 @@ def test_load_csv_with_types_enforces_schema(tmp_path):
     csv_file = tmp_path / "test.csv"
 
     csv_file.write_text(
-        "\n".join(
-            [
-                "id,name,active,date",
-                "1,Alice,true,2024-01-01",
-                "bad,Bob,false,invalid",
-            ]
-        )
+        "id,name,active,date\n1,Alice,true,2024-01-01\nbad,Bob,false,invalid"
     )
 
     result = load_csv_with_types(
@@ -280,12 +274,7 @@ def test_load_csv_with_types_filters_missing_columns(tmp_path):
     csv_file = tmp_path / "test.csv"
 
     csv_file.write_text(
-        "\n".join(
-            [
-                "id,name",
-                "1,Alice",
-            ]
-        )
+        "id,name\n1,Alice"
     )
 
     result = load_csv_with_types(
@@ -304,16 +293,7 @@ def test_load_csv_with_types_boolean_conversion(tmp_path):
     csv_file = tmp_path / "test.csv"
 
     csv_file.write_text(
-        "\n".join(
-            [
-                "flag",
-                "true",
-                "false",
-                "1",
-                "0",
-                "bad",
-            ]
-        )
+        "flag\ntrue\nfalse\n1\n0\nbad"
     )
 
     result = load_csv_with_types(

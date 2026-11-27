@@ -431,8 +431,8 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
         partition_column='City'
     )
 
-    path = os.path.join('../../output', 'test_partitioning_extractor_streaming')
-    file = os.path.join(path, 'test.hyper')
+    path = os.path.join('output', 'test_partitioning_extractor_streaming')
+    os.path.join(path, 'test.hyper')
     csv_file = os.path.join(path, 'test.csv')
 
     os.makedirs(path, exist_ok=True)

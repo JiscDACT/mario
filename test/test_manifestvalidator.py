@@ -89,7 +89,7 @@ def test_missing_required_property():
     manifest = get_valid_manifest()
     del manifest["requested_by"]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert "Missing required property 'requested_by'" in errors
     os.remove(manifest_path)
 
@@ -98,7 +98,7 @@ def test_no_dimensions():
     manifest = get_valid_manifest()
     manifest["dimensions"] = []
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert "No dimensions specified" in errors
     os.remove(manifest_path)
 
@@ -109,7 +109,7 @@ def test_prepared_by_is_optional():
     del manifest["prepared_by"]
 
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
 
     assert "Missing required property 'prepared_by'" not in errors
     assert errors == []
@@ -124,7 +124,7 @@ def test_duplicate_dimensions():
         "Region",
         "Sex"]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert ("Duplicate dimension 'Sex' specified" in errors)
     os.remove(manifest_path)
 
@@ -133,7 +133,7 @@ def test_no_measures():
     manifest = get_valid_manifest()
     manifest["measures"] = []
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert "No measures specified" in errors
     os.remove(manifest_path)
 
@@ -146,7 +146,7 @@ def test_measure_without_aggregation():
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert errors == []
     os.remove(manifest_path)
 
@@ -161,7 +161,7 @@ def test_valid_aggregations(aggregation):
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert errors == []
     os.remove(manifest_path)
 
@@ -175,7 +175,7 @@ def test_invalid_aggregation():
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert ("Measure Student Count has unsupported aggregation 'meridian'" in errors)
     os.remove(manifest_path)
 
@@ -188,7 +188,7 @@ def test_constraint_missing_allowed_values():
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert ("Constraint at index 0 is missing 'allowedValues'" in errors)
     os.remove(manifest_path)
 
@@ -202,7 +202,7 @@ def test_constraint_empty_allowed_values():
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert ("Constraint at index 0 is missing 'allowedValues'" in errors)
     os.remove(manifest_path)
 
@@ -216,7 +216,7 @@ def test_constraint_domain_validation():
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert "'Other' is not in domain of 'Sex'" in errors
     os.remove(manifest_path)
 
@@ -229,7 +229,7 @@ def test_valid_formats(format_name):
     manifest = get_valid_manifest()
     manifest["format"] = format_name
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert errors == []
     os.remove(manifest_path)
 
@@ -238,7 +238,7 @@ def test_invalid_format():
     manifest = get_valid_manifest()
     manifest["format"] = "banana"
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert "Invalid value 'banana' for property 'format'" in errors
     os.remove(manifest_path)
 
@@ -247,7 +247,7 @@ def test_invalid_format_type():
     manifest = get_valid_manifest()
     manifest["format"] = 123
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert ("Invalid value '123' for property 'format'" in errors)
     os.remove(manifest_path)
 
@@ -261,7 +261,7 @@ def test_constraint_unknown_metadata_item():
         }
     ]
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    errors, _warnings = validator.validate(manifest_path)
     assert ("Constraint item 'Unknown Field' does not exist in metadata" in errors)
     os.remove(manifest_path)
 
@@ -284,7 +284,7 @@ def test_year_scope_validation_onwards():
     manifest["dimensions"] = ["Region"]
     manifest["years"] = "2017/18"
     manifest_path = create_manifest_file(manifest)
-    errors, warnings = validator.validate(manifest_path)
+    _errors, warnings = validator.validate(manifest_path)
     assert (
         "'Region' is not available for requested year(s): "
         "2017. Valid scope is '(2018/19 onwards)'"

@@ -62,7 +62,6 @@ class StreamingDataExtractor(DataExtractor):
         return connection
 
     def save_data_as_csv(self, file_path: str, **kwargs):
-        options = CsvOptions(**kwargs)
         self.stream_sql_to_csv(file_path=file_path, **kwargs)
 
     def save_data_as_parquet(self, file_path: str, **kwargs):
@@ -132,7 +131,7 @@ class StreamingDataExtractor(DataExtractor):
         from extract.query_builder import get_formatted_query
         options = CsvOptions(**kwargs)
         if options.compress_using_gzip:
-            compression_options = dict(method='gzip')
+            compression_options = {"method": 'gzip'}
             file_path = file_path + '.gz'
         else:
             compression_options = None
