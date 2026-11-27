@@ -12,6 +12,9 @@ from test.extract.test_extract_csv import create_item, create_metadata
 
 
 class DummyMapping(FieldMapping):
+    def __init__(self, **kwargs):
+        pass
+
     def map_item(self, name):
         return {
             "logical_id": "physical_id",
