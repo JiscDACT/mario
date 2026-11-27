@@ -1,6 +1,7 @@
 import os
 import tempfile
 import logging
+from copy import copy
 
 import pandas as pd
 import pytest
@@ -13,16 +14,18 @@ from extract.query_builder import ViewBasedQueryBuilder, SubsetQueryBuilder
 
 logger = logging.getLogger(__name__)
 
+DATASET = dataset_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
+METADATA = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
+ORDERS_PATH = os.path.join('test', 'fixtures', '../fixtures/orders.csv')
+
 def test_data_extractor_loads_csv():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
 
     extractor = DataExtractor(
         configuration=Configuration(
-            file_path=os.path.join('test', 'orders.csv')
+            file_path=ORDERS_PATH
     ),
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
     )
 
     df = extractor.get_data_frame()
@@ -31,14 +34,12 @@ def test_data_extractor_loads_csv():
 
 
 def test_csv_to_csv():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
-        file_path=os.path.join('test', 'orders.csv')
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     extractor.validate_data(extractor.get_data_frame())
@@ -52,8 +53,6 @@ def test_stream_sql_to_csv():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -61,8 +60,8 @@ def test_stream_sql_to_csv():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     file = tempfile.NamedTemporaryFile(suffix='.csv')
@@ -76,8 +75,6 @@ def test_stream_sql_to_csv_with_compression():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -85,8 +82,8 @@ def test_stream_sql_to_csv_with_compression():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -102,8 +99,6 @@ def test_stream_sql_to_parquet():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -111,8 +106,8 @@ def test_stream_sql_to_parquet():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     file = tempfile.NamedTemporaryFile(suffix='.parquet')
@@ -126,9 +121,8 @@ def test_stream_sql_to_csv_with_validation():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     # Restrict ship modes so that validation fails
+    metadata = copy(METADATA)
     metadata.get_metadata('Ship Mode').set_property('domain', ["First Class", "Second Class"])
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -137,7 +131,7 @@ def test_stream_sql_to_csv_with_validation():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=DATASET,
         metadata=metadata,
         configuration=configuration
     )
@@ -151,9 +145,8 @@ def test_stream_sql_to_csv_with_minimisation():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     # Remove ship mode
+    dataset = copy(DATASET)
     dataset.dimensions.remove('Ship Mode')
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -163,7 +156,7 @@ def test_stream_sql_to_csv_with_minimisation():
     )
     extractor = StreamingDataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
     file = tempfile.NamedTemporaryFile(suffix='.csv')
@@ -177,11 +170,11 @@ def test_column_mapping():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
     # Rename 'region' to area
+    dataset = copy(DATASET)
     dataset.dimensions.remove('Region')
     dataset.dimensions.append('Area')
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    metadata = copy(METADATA)
     meta = metadata.get_metadata('Region')
     meta.name = 'Area'
     meta.set_property('output_name', 'Region')
@@ -212,14 +205,12 @@ def test_column_mapping():
 
 
 def test_csv_totals():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
-        file_path=os.path.join('test', 'orders.csv')
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     extractor.validate_data(extractor.get_data_frame())
@@ -229,15 +220,14 @@ def test_csv_totals():
 
 
 def test_csv_total_profit():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     dataset.measures = [Measure(name='Profit')]
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
-        file_path=os.path.join('test', 'orders.csv')
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
     extractor.validate_data(extractor.get_data_frame())
@@ -245,15 +235,14 @@ def test_csv_total_profit():
 
 
 def test_csv_total_no_measures():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     dataset.measures = []
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
-        file_path=os.path.join('test', 'orders.csv')
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
     extractor.validate_data(extractor.get_data_frame())
@@ -267,10 +256,9 @@ def test_stream_sql_subset_to_csv_with_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     dataset.measures = ['Sales', 'Profit']
     dataset.dimensions = ['Product Name']
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -279,7 +267,7 @@ def test_stream_sql_subset_to_csv_with_total():
     )
     extractor = StreamingDataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
     file = tempfile.NamedTemporaryFile(suffix='.csv')
@@ -296,10 +284,9 @@ def test_stream_sql_view_to_csv_with_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     dataset.measures = ['Sales']
     dataset.dimensions = ['Product Name']
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -308,7 +295,7 @@ def test_stream_sql_view_to_csv_with_total():
     )
     extractor = StreamingDataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
     file = tempfile.NamedTemporaryFile(suffix='.csv')
@@ -324,9 +311,8 @@ def test_validate_data_on_streaming_extractor():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     # Restrict ship modes so that validation fails
+    metadata = copy(METADATA)
     metadata.get_metadata('Ship Mode').set_property('domain', ["First Class", "Second Class"])
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -335,7 +321,7 @@ def test_validate_data_on_streaming_extractor():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=DATASET,
         metadata=metadata,
         configuration=configuration
     )
@@ -344,13 +330,11 @@ def test_validate_data_on_streaming_extractor():
 
 
 def test_dataframe_extractor():
-    df = pd.read_csv(os.path.join('test', 'orders.csv'))
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    df = pd.read_csv(ORDERS_PATH)
     extractor = DataExtractor(
         configuration=Configuration(),
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         extractor=DataFrameSource(df)
     )
     assert extractor.validate_data(extractor.get_data_frame())
@@ -362,12 +346,11 @@ def test_partitioning_extractor():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
     dataset.constraints.append(constraint)
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -377,7 +360,7 @@ def test_partitioning_extractor():
     extractor = PartitioningExtractor(
         configuration=configuration,
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         partition_column='City'
     )
     extractor.__load_from_sql_using_partition__(partition_value='Houston')
@@ -395,12 +378,11 @@ def test_partitioning_extractor_streaming():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
+    dataset= copy(DATASET)
     dataset.constraints.append(constraint)
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -410,7 +392,7 @@ def test_partitioning_extractor_streaming():
     extractor = PartitioningExtractor(
         configuration=configuration,
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         partition_column='City'
     )
 
@@ -431,12 +413,11 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield', 'Banana']
+    dataset= copy(DATASET)
     dataset.constraints.append(constraint)
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -446,11 +427,11 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
     extractor = PartitioningExtractor(
         configuration=configuration,
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         partition_column='City'
     )
 
-    path = os.path.join('output', 'test_partitioning_extractor_streaming')
+    path = os.path.join('../../output', 'test_partitioning_extractor_streaming')
     file = os.path.join(path, 'test.hyper')
     csv_file = os.path.join(path, 'test.csv')
 
@@ -468,9 +449,6 @@ def test_streaming_extractor_get_row_count():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -479,8 +457,8 @@ def test_streaming_extractor_get_row_count():
     )
 
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -497,9 +475,6 @@ def test_streaming_extractor_get_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -508,8 +483,8 @@ def test_streaming_extractor_get_total():
     )
 
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -530,10 +505,8 @@ def test_streaming_extractor_get_total_multiple_measures():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     dataset.measures = ['Sales', 'Profit']
-
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
 
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -544,7 +517,7 @@ def test_streaming_extractor_get_total_multiple_measures():
 
     extractor = StreamingDataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -559,10 +532,8 @@ def test_streaming_extractor_get_total_no_measures():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy(DATASET)
     dataset.measures = []  # no measures
-
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
 
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -573,7 +544,7 @@ def test_streaming_extractor_get_total_no_measures():
 
     extractor = StreamingDataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
 

@@ -1,4 +1,4 @@
-# tests/test_csv_cleanup.py
+# tests/test_mapping.py
 
 import gzip
 import os

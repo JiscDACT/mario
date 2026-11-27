@@ -3,10 +3,11 @@ import tempfile
 
 from mario.metadata import metadata_from_json
 
+METADATA_FILE = os.path.join('test', 'fixtures', 'metadata.json')
+
 
 def test_load_metadata():
-    metadata_file = os.path.join('test', 'metadata.json')
-    metadata = metadata_from_json(file_path=metadata_file)
+    metadata = metadata_from_json(file_path=METADATA_FILE)
     assert metadata.get_metadata('Ship Mode') is not None
     assert metadata.get_metadata('Ship Mode').description is not None
     assert metadata.get_metadata('Ship Mode').get_property('groups') == ['Shipping']
@@ -14,8 +15,7 @@ def test_load_metadata():
 
 
 def test_save_metadata():
-    metadata_file = os.path.join('test', 'metadata.json')
-    metadata = metadata_from_json(file_path=metadata_file)
+    metadata = metadata_from_json(file_path=METADATA_FILE)
     metadata.set_property("fruit", "banana")
     with tempfile.NamedTemporaryFile() as file:
         file.close()
@@ -25,7 +25,7 @@ def test_save_metadata():
 
 
 def test_get_hierarchies():
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    metadata = metadata_from_json(METADATA_FILE)
     hierarchies = metadata.get_hierarchies()
     assert len(hierarchies) == 2
     assert 'Product' in hierarchies
@@ -33,6 +33,6 @@ def test_get_hierarchies():
 
 
 def test_get_hierarchy():
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    metadata = metadata_from_json(METADATA_FILE)
     products = metadata.get_hierarchy('Product')
     assert products == ['Category', 'Product Name']

@@ -1,4 +1,5 @@
 import os
+import copy
 
 import pytest
 
@@ -8,25 +9,28 @@ from mario.metadata import metadata_from_json, Item
 from mario.validation import DataFrameValidator, SqlValidator
 
 
+DATASET = dataset_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
+METADATA = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
+ORDERS_PATH = os.path.join('test', 'fixtures', 'orders.csv')
+ORDERS_WITH_NULLS_PATH = os.path.join('test', 'fixtures', 'orders_with_nulls.csv')
+
+
 def get_validator(nulls=False):
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    filename = 'orders.csv'
+    _path = ORDERS_PATH
     if nulls:
-        filename = 'orders_with_nulls.csv'
-    _path = os.path.join('test', filename)
+        _path = ORDERS_WITH_NULLS_PATH
 
     configuration = Configuration(
         file_path=_path
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=extractor.get_data_frame()
     )
     return validator
@@ -50,16 +54,15 @@ def test_nulls():
     assert "Validation error: 'Postal Code' contains NULLs" in validator.errors
 
 def test_missing_column():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
+    dataset = copy.deepcopy(DATASET)
     dataset.dimensions.append('bigliness')
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    metadata = copy.deepcopy(METADATA)
     item = Item()
     item.name='bigliness'
     metadata.add_item(item)
-    _path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
@@ -84,23 +87,21 @@ def test_missing_column():
 # Range checks
 
 def test_domain_check():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    metadata = copy.deepcopy(METADATA)
     item = metadata.get_metadata('Ship Mode')
     item.set_property('domain', ["First Class", "Second Class", "Standard Class"])
-    _path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=DATASET,
         metadata=metadata,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
+        dataset_specification=DATASET,
         metadata=metadata,
         data=extractor.get_data_frame()
     )
@@ -113,23 +114,21 @@ def test_domain_check():
 
 
 def test_range_check():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    metadata = copy.deepcopy(METADATA)
     item = metadata.get_metadata('Discount')
     item.set_property('range', [0.0, 0.2])
-    _path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=DATASET,
         metadata=metadata,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
+        dataset_specification=DATASET,
         metadata=metadata,
         data=extractor.get_data_frame()
     )
@@ -141,23 +140,21 @@ def test_range_check():
 
 
 def test_pattern_validation_passes():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    dataset = copy.deepcopy(DATASET)
     dataset.dimensions.append('Order Identifier')
-    file_path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
         dataset_specification=dataset,
-        metadata=metadata,
+        metadata=METADATA,
         data=extractor.get_data_frame()
     )
 
@@ -166,16 +163,15 @@ def test_pattern_validation_passes():
 
 
 def test_pattern_validation_fails():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
+    dataset = copy.deepcopy(DATASET)
     dataset.dimensions.append('Order Identifier')
+    metadata = copy.deepcopy(METADATA)
     item = metadata.get_metadata('Order Identifier')
     item.set_property('pattern', 'US-20\d\d-\d{6}')
     item.set_property('source_field_name', 'Order ID')
-    file_path = os.path.join('test', 'orders.csv')
 
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
         dataset_specification=dataset,
@@ -196,22 +192,18 @@ def test_pattern_validation_fails():
 
 
 def test_get_hierarchy_data():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.csv')
-
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=extractor.get_data_frame()
     )
 
@@ -221,22 +213,18 @@ def test_get_hierarchy_data():
 
 
 def test_check_hierarchies():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.csv')
-
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=extractor.get_data_frame()
     )
     validator.check_hierarchies()
@@ -245,16 +233,12 @@ def test_check_hierarchies():
 
 
 def test_category_anomalies():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.csv')
-
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -263,8 +247,8 @@ def test_category_anomalies():
     df['Year'] = df['Ship Date'].str[-4:]
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=df
     )
     validator.check_category_anomalies('Year')
@@ -273,16 +257,12 @@ def test_category_anomalies():
 
 
 def test_all_checks():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.csv')
-
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -291,8 +271,8 @@ def test_all_checks():
     df['Year'] = df['Ship Date'].str[-4:]
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=df
     )
     with pytest.raises(ValueError):
@@ -306,9 +286,6 @@ def test_all_checks_sql():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-
     configuration = Configuration(
         view='superstore',
         schema='dev',
@@ -316,8 +293,8 @@ def test_all_checks_sql():
     )
 
     validator = SqlValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -329,24 +306,20 @@ def test_all_checks_sql():
 
 
 def test_checks_iteratively():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.csv')
-
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=extractor.get_data_frame()
     )
-    for item in dataset.items:
+    for item in DATASET.items:
         validator.errors = []
         validator.warnings = []
         validator.validate_data_item(item, allow_nulls=False)
@@ -360,16 +333,12 @@ def test_checks_iteratively():
 
 
 def test_check_anomalies_single_field():
-    dataset = dataset_from_json(os.path.join('test', 'dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'metadata.json'))
-    file_path = os.path.join('test', 'orders.csv')
-
     configuration = Configuration(
-        file_path=file_path
+        file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         configuration=configuration
     )
 
@@ -378,8 +347,8 @@ def test_check_anomalies_single_field():
     df['Year'] = df['Ship Date'].str[-4:]
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
-        metadata=metadata,
+        dataset_specification=DATASET,
+        metadata=METADATA,
         data=df
     )
     validator.check_item_for_anomalies('Ship Mode', 'Year')

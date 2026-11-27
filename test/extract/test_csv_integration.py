@@ -7,7 +7,7 @@ from dataset_specification import DatasetSpecification
 from extract.csv import load_csv
 from mapping import FieldMapping
 
-from test_csv import create_metadata, create_item
+from test.extract.test_extract_csv import create_metadata, create_item
 
 
 class DummyMapping:
