@@ -1,0 +1,18 @@
+# 2.0
+
+Overall, the goal of 2.0 is to have a much more focussed core library, with an emphasis
+on supporting the common standards for configuration-driven data pipelines and services.
+
+## New
+* Support for Parquet
+* Support for Data API and Metadata API
+
+## Improved
+* Core models: DatasetSpecification, Metadata and Manifests are mapped to
+current standards, and also include full validation support
+* Extractors: The refactored DataExtractor has a more logical structure, 
+and now also supports Parquet files
+
+## Removed
+* Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library
+* Hyper support: We no longer support proprietary .hyper formats
