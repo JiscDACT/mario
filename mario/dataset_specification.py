@@ -6,7 +6,7 @@ VALID_AGGREGATIONS = ["sum", "avg", "min", "max", "count", "median"]
 
 
 class Constraint:
-    def __init__(self, item: str | None = None, allowed_values: list[str] | None  = None):
+    def __init__(self, item: str | None = None, allowed_values: list | None  = None):
         self.item = item
         self.allowed_values = allowed_values
 
@@ -101,6 +101,22 @@ class DatasetSpecification(MarioBase):
     def constraints(self) -> list[Constraint]:
         return self._constraints
 
+    @property
+    def effective_constraints(self) -> list[Constraint]:
+        constraints = list(self._constraints)
+
+        onward_use = self.get_property(self.ONWARD_USE)
+
+        if onward_use is not None:
+            constraints.append(
+                Constraint(
+                    item=f"Onward use category {onward_use}",
+                    allowed_values=[1],
+                )
+            )
+
+        return constraints
+
     @constraints.setter
     def constraints(self, constraints: list[Constraint]):
         self._constraints = constraints
@@ -112,10 +128,10 @@ class DatasetSpecification(MarioBase):
     def get_item_names(self, include_constraints: bool = False):
         items = set()
         items.update(self.dimensions)
-        if self.constraints and include_constraints:
-            for constraint in self.constraints:
-                items.update(constraint.item)
-        items.update([m.name for m in self.measures])
+        items.update(m.name for m in self.measures)
+        if include_constraints:
+            for constraint in self.effective_constraints:
+                items.add(constraint.item)
         return items
 
     @property
@@ -224,7 +240,11 @@ def dataset_from_dict(d: dict) -> DatasetSpecification:
     return dataset_specification
 
 
-def dataset_to_json(dataset: DatasetSpecification):
+def dataset_to_json(dataset: DatasetSpecification, use_effective_constraints: bool = False) -> dict:
+    if use_effective_constraints:
+        _constraints = dataset.effective_constraints
+    else:
+        _constraints = dataset.constraints
     json_representation = {
         "name": dataset.name,
         "dimensions": dataset.dimensions,
@@ -247,7 +267,7 @@ def dataset_to_json(dataset: DatasetSpecification):
                     constraint.allowed_values
                 )
             }
-            for constraint in dataset.constraints
+            for constraint in _constraints
         ]
     }
     for prop in dataset.properties:

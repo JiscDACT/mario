@@ -44,11 +44,16 @@ class DataAPI:
     def get_data(self, dataset: DatasetSpecification, metadata: Metadata | None) -> pd.DataFrame:
         validate_dataset(dataset)
 
-        payload = dataset_to_json(dataset)
+        # IMPORTANT because we use the dataset for the purposes of quering
+        # an API, we need to use the effective constraints which maps implied
+        # constraints into actual constraint objects, as we do not rely
+        # on the API implementation to map these.
+        payload = dataset_to_json(dataset, use_effective_constraints=True)
         # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
         #   that handles measures as a list of strings
         payload['measures'] = [m['name'] for m in payload['measures']]
         # TODO as of Nov 2026, the Data API doesn't know to handle onward_use
+        #  ... and the metadata seems to be wrong
         payload.pop(DatasetSpecification.ONWARD_USE)
 
         url = f"{self.BASE_URL}/v1/data/query"

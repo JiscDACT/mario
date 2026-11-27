@@ -111,7 +111,6 @@ class SubsetQueryBuilder(QueryBuilder):
 
         self.table = Table(self.configuration.view, schema=self.configuration.schema)
         self.years = self.dataset_specification.get_property(DatasetSpecification.YEARS)
-        self.onward_use_category = self.dataset_specification.get_property(DatasetSpecification.ONWARD_USE)
         logger.debug("Query builder using table " + str(self.table))
 
 
@@ -179,7 +178,10 @@ class SubsetQueryBuilder(QueryBuilder):
         """
         clauses = []
         parameters = {}
-        for constraint in self.dataset_specification.constraints:
+        # IMPORTANT, always use effective constraints as this adds
+        # any contextual constraints based on the dataset properties
+        # as well as those explicitly set
+        for constraint in self.dataset_specification.effective_constraints:
             column = self.mapping.as_physical[constraint.item]
             placeholders = []
             if constraint.allowed_values:
