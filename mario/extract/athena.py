@@ -5,14 +5,14 @@ import os
 import re
 
 import awswrangler as wr
+from extract.options import CsvOptions
 from pyathena import connect
 
 from mario.extract.configuration import Configuration
 from mario.extract.query_builder import build_query
 from mario.extract.sql import SqlExtractor
 from mario.extract.streaming import StreamingDataExtractor
-from mario.mapping import rewrite_csv_header_with_fieldmapping, FieldMapping
-from extract.options import CsvOptions
+from mario.mapping import FieldMapping, rewrite_csv_header_with_fieldmapping
 from mario.utils import gzip_file
 
 logger = logging.getLogger(__name__)

@@ -1,10 +1,11 @@
 import json
 import os
 import tempfile
+
 import pytest
 
-from mario.metadata import Metadata, Item
 from mario.manifest import ManifestValidator
+from mario.metadata import Item, Metadata
 
 
 def get_validator():

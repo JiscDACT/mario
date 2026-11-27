@@ -1,7 +1,13 @@
 import logging
 
 from base import Attribute
-from dataset_specification import DatasetSpecification, Measure, Constraint, dataset_from_json, dataset_from_dict
+from dataset_specification import (
+    Constraint,
+    DatasetSpecification,
+    Measure,
+    dataset_from_dict,
+    dataset_from_json,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -103,10 +109,10 @@ class ManifestValidator:
             item_name = constraint.item
             allowed_values = constraint.allowed_values
             if item_name is None:
-                self.errors.append(f"Constraint at index {str(idx)} is missing 'item'")
+                self.errors.append(f"Constraint at index {idx!s} is missing 'item'")
                 continue
             if allowed_values is None:
-                self.errors.append(f"Constraint at index {str(idx)} is missing 'allowedValues'")
+                self.errors.append(f"Constraint at index {idx!s} is missing 'allowedValues'")
                 continue
             metadata_item = self.metadata.get_metadata(item_name)
             if metadata_item is None:

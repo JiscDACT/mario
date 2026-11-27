@@ -1,6 +1,5 @@
 import pandas as pd
 import pytest
-
 from extract.csv import (
     enforce_schema,
     get_column_type,
@@ -8,8 +7,8 @@ from extract.csv import (
     load_csv_with_types,
     to_bool,
 )
-from mario.metadata import Item, Metadata
 
+from mario.metadata import Item, Metadata
 
 # ============================================================================
 # Test helpers

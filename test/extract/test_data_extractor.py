@@ -1,16 +1,16 @@
+import logging
 import os
 import tempfile
-import logging
 from copy import copy
 
 import pandas as pd
 import pytest
+from extract.data_extractor import Configuration, DataExtractor, DataFrameSource
+from extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
+from extract.streaming import PartitioningExtractor, StreamingDataExtractor
 
-from extract.data_extractor import DataExtractor, Configuration, DataFrameSource
-from extract.streaming import StreamingDataExtractor, PartitioningExtractor
-from mario.dataset_specification import dataset_from_json, Constraint, Measure
+from mario.dataset_specification import Constraint, Measure, dataset_from_json
 from mario.metadata import metadata_from_json
-from extract.query_builder import ViewBasedQueryBuilder, SubsetQueryBuilder
 
 logger = logging.getLogger(__name__)
 

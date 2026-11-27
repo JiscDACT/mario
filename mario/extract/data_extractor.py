@@ -1,15 +1,15 @@
 import logging
-from abc import abstractmethod, ABC
+from abc import ABC, abstractmethod
 
 import pandas as pd
 from pandas import DataFrame
 
+from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract import factory
 from mario.extract.configuration import Configuration
-from mario.dataset_specification import DatasetSpecification, Measure
-from mario.metadata import Metadata
 from mario.extract.options import CsvOptions
 from mario.mapping import FieldMapping
+from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +143,7 @@ class DataExtractor:
         :param formatted: whether to format parameters inline; defaults to False
         :return:
         """
-        from extract.query_builder import get_formatted_query, build_query
+        from extract.query_builder import build_query, get_formatted_query
 
         if self._query is None:
             self._query = build_query(

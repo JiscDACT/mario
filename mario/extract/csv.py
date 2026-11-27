@@ -1,12 +1,12 @@
+import logging
 from pathlib import Path
 
 import pandas as pd
-import logging
 
 from mario.dataset_specification import DatasetSpecification
 from mario.extract.data_extractor import Extractor
-from mario.metadata import Item, Metadata
 from mario.mapping import FieldMapping
+from mario.metadata import Item, Metadata
 
 logger = logging.getLogger(__name__)
 

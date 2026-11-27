@@ -1,7 +1,6 @@
 import json
-from typing import List
 
-from mario.base import MarioBase, Attribute
+from mario.base import Attribute, MarioBase
 
 
 class Constraint:
@@ -40,9 +39,9 @@ class DatasetSpecification(MarioBase):
     def __init__(self):
         super().__init__()
         self._name = ''
-        self._measures: List[Measure] = []
-        self._dimensions: List[str] = []
-        self._constraints: List[Constraint] = []
+        self._measures: list[Measure] = []
+        self._dimensions: list[str] = []
+        self._constraints: list[Constraint] = []
         self.validation.extend([
             self.check_constraints, self.check_dimensions, self.check_measures
         ])
@@ -152,24 +151,24 @@ class DatasetSpecification(MarioBase):
             self.errors.append("No measures specified")
         for idx, measure in enumerate(self.measures):
             if not isinstance(measure, Measure):
-                self.errors.append(f"Measure at index {str(idx)} must be an object")
+                self.errors.append(f"Measure at index {idx!s} must be an object")
                 continue
             if not measure.name:
-                self.errors.append(f"Measure at index {str(idx)} is missing 'name'")
+                self.errors.append(f"Measure at index {idx!s} is missing 'name'")
             if measure.aggregation and measure.aggregation not in Measure.VALID_AGGREGATIONS:
                 self.errors.append(f"Measure {measure.name} has unsupported aggregation '{measure.aggregation}'")
 
     def check_constraints(self):
         for idx, constraint in enumerate(self.constraints):
             if not isinstance(constraint, Constraint):
-                self.errors.append(f"Constraint at index {str(idx)} must be an object")
+                self.errors.append(f"Constraint at index {idx!s} must be an object")
                 continue
             if not constraint.item:
-                self.errors.append(f"Constraint at index {str(idx)} is missing 'item'")
+                self.errors.append(f"Constraint at index {idx!s} is missing 'item'")
             if not constraint.allowed_values:
-                self.errors.append(f"Constraint at index {str(idx)} is missing 'allowedValues'")
+                self.errors.append(f"Constraint at index {idx!s} is missing 'allowedValues'")
             elif len(constraint.allowed_values) == 0:
-                self.errors.append(f"Constraint at index {str(idx)} has no allowedValues")
+                self.errors.append(f"Constraint at index {idx!s} has no allowedValues")
 
 
 def dataset_from_json(file_path: str) -> DatasetSpecification:

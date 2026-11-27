@@ -1,14 +1,14 @@
-from copy import copy
-
 import os
 import shutil
+from copy import copy
+
 import pandas as pd
 import pytest
 
+from mario.dataset_specification import Constraint, DatasetSpecification, Measure
 from mario.extract.athena import AthenaConfiguration, AthenaDataExtractor
-from mario.dataset_specification import DatasetSpecification, Constraint, Measure
 from mario.extract.query_builder import SubsetQueryBuilder
-from mario.metadata import Metadata, Item
+from mario.metadata import Item, Metadata
 from mario.validation import SqlValidator
 
 AWS_PROFILE = os.environ.get('AWS_PROFILE')

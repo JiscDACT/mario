@@ -1,13 +1,12 @@
-import os
 import copy
+import os
 
 import pytest
+from extract.data_extractor import Configuration, DataExtractor
 
-from extract.data_extractor import DataExtractor, Configuration
-from mario.dataset_specification import dataset_from_json, Measure
-from mario.metadata import metadata_from_json, Item
+from mario.dataset_specification import Measure, dataset_from_json
+from mario.metadata import Item, metadata_from_json
 from mario.validation import DataFrameValidator, SqlValidator
-
 
 DATASET = dataset_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
 METADATA = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
@@ -167,7 +166,7 @@ def test_pattern_validation_fails():
     dataset.dimensions.append('Order Identifier')
     metadata = copy.deepcopy(METADATA)
     item = metadata.get_metadata('Order Identifier')
-    item.set_property('pattern', 'US-20\d\d-\d{6}')
+    item.set_property('pattern', r'US-20\d\d-\d{6}')
     item.set_property('source_field_name', 'Order ID')
 
     configuration = Configuration(

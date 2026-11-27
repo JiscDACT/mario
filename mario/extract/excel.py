@@ -1,15 +1,14 @@
 import logging
-from openpyxl import load_workbook
+
+import pandas as pd
+from extract.data_extractor import DataExtractor
+from extract.options import ExcelOptions
+from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from pandas import DataFrame
-from typing import List
-from openpyxl import Workbook
-import pandas as pd
 
-from extract.data_extractor import DataExtractor
 from mario.dataset_specification import DatasetSpecification
 from mario.metadata import Metadata
-from extract.options import ExcelOptions
 
 logger = logging.getLogger(__name__)
 style_attrs = ["alignment", "border", "fill", "font", "number_format", "protection"]
@@ -25,7 +24,7 @@ def rotate_list(list_1, n):
     return list_1[-n:] + list_1[:-n]
 
 
-class ExcelBuilder(object):
+class ExcelBuilder:
     """
     Class for creating Excel outputs
     """
@@ -174,7 +173,7 @@ def get_subset(pivot_cache, field_name, field_value):
     return filtered_records
 
 
-def get_unique_values_from_pivot_worksheet(workbook, sheet_name, field) -> List[str]:
+def get_unique_values_from_pivot_worksheet(workbook, sheet_name, field) -> list[str]:
     ws = workbook[sheet_name]
     pivot = ws._pivots[0]
     cached_data = pivot.cache
@@ -201,7 +200,7 @@ def get_unique_values_from_pivot_worksheet(workbook, sheet_name, field) -> List[
     return list(unique_values)
 
 
-def get_unique_values_from_pivot_cache(file_path, sheet_name, field) -> List[str]:
+def get_unique_values_from_pivot_cache(file_path, sheet_name, field) -> list[str]:
     """
     Returns all the unique values for a column in a pivot cache
     :param file_path: the workbook file path
@@ -215,7 +214,7 @@ def get_unique_values_from_pivot_cache(file_path, sheet_name, field) -> List[str
 
 
 def get_header(file_path: str, sheet_name: str):
-    header: List[str] = pd.read_excel(file_path, sheet_name=sheet_name, nrows=0).columns.tolist()
+    header: list[str] = pd.read_excel(file_path, sheet_name=sheet_name, nrows=0).columns.tolist()
     return header
 
 
@@ -223,7 +222,7 @@ def sheet_contains_column_name(file_path: str, sheet_name: str, field: str):
     return field in get_header(file_path=file_path, sheet_name=sheet_name)
 
 
-def get_unique_values_for_workbook(file_path, field) -> List[str] | None:
+def get_unique_values_for_workbook(file_path, field) -> list[str] | None:
     """
     Gets the unique values for a field from an Excel workbook. The
     function iterates over the sheets in the workbook until it

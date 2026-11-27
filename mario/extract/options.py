@@ -2,6 +2,7 @@
 Common output options for different data formats along with their default values
 """
 import logging
+
 logger = logging.getLogger(__name__)
 
 

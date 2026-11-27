@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 
 import pytest
-
 from mapping import rewrite_csv_header_with_fieldmapping
+
 from mario.utils import gzip_file
 
 

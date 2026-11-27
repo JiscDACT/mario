@@ -1,12 +1,14 @@
 import logging
 from copy import copy
 
-from pypika import Table, Criterion, PostgreSQLQuery as Query, functions as fn, Parameter
+from pypika import Criterion, Parameter, Table
+from pypika import PostgreSQLQuery as Query
+from pypika import functions as fn
 
-from mario.extract.data_extractor import Configuration
 from mario.dataset_specification import DatasetSpecification, Measure
-from mario.metadata import Metadata
+from mario.extract.data_extractor import Configuration
 from mario.mapping import FieldMapping
+from mario.metadata import Metadata
 from mario.utils import to_snake_case
 
 logger = logging.getLogger(__name__)
@@ -75,9 +77,9 @@ class ViewBasedQueryBuilder(QueryBuilder):
         assert self.configuration.schema
 
         if measure is None:
-            _sql = f'SELECT COUNT(*) FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+            _sql = 'SELECT COUNT(*) FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
         else:
-            _sql = f'SELECT SUM("'+self.mapping.as_physical[measure.name]+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+            _sql = 'SELECT SUM("'+self.mapping.as_physical[measure.name]+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
 
         _params = []
         return [_sql, _params]

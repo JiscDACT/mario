@@ -1,11 +1,15 @@
 import logging
 
 import pandas as pd
-
 from extract.options import CsvOptions, OutputOptions
+
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.configuration import Configuration
-from mario.extract.data_extractor import DataExtractor, GET_TOTAL_WITHOUT_MEASURE, Extractor
+from mario.extract.data_extractor import (
+    GET_TOTAL_WITHOUT_MEASURE,
+    DataExtractor,
+    Extractor,
+)
 from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)

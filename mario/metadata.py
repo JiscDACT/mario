@@ -1,10 +1,9 @@
 import json
 import logging
 
-from typing import List
-
 from dataset_specification import DatasetSpecification, Measure
-from mario.base import MarioBase, Attribute
+
+from mario.base import Attribute, MarioBase
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +79,7 @@ class Metadata(Item):
 
     def __init__(self, name: str = 'Metadata'):
         super().__init__()
-        self._items: List[Item] = []
+        self._items: list[Item] = []
         self.name = name
 
     def get_metadata(self, item: str | Measure):

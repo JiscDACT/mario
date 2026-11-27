@@ -1,11 +1,11 @@
 import os
 
 import pytest
-
 from extract.data_extractor import Configuration, DataExtractor
-from mario.dataset_specification import dataset_from_json, Constraint
-from mario.metadata import metadata_from_json
 from extract.query_builder import SubsetQueryBuilder
+
+from mario.dataset_specification import Constraint, dataset_from_json
+from mario.metadata import metadata_from_json
 
 
 def test_sql_extraction():

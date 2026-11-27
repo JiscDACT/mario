@@ -8,9 +8,10 @@ import tempfile
 from copy import deepcopy
 
 import requests
+
+from mario.api.aws import get_auth
 from mario.dataset_specification import DatasetSpecification, dataset_to_json
 from mario.metadata import Item, Metadata, metadata_from_json
-from mario.api.aws import get_auth
 
 log = logging.getLogger(__name__)
 

@@ -2,12 +2,11 @@ from io import StringIO
 from unittest.mock import Mock
 
 import pandas as pd
-
 from dataset_specification import DatasetSpecification
 from extract.csv import load_csv
 from mapping import FieldMapping
 
-from test.extract.test_extract_csv import create_metadata, create_item
+from test.extract.test_extract_csv import create_item, create_metadata
 
 
 class DummyMapping:

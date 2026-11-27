@@ -1,7 +1,8 @@
 from extract.data_extractor import Configuration
+from extract.query_builder import QueryBuilder
+
 from mario.dataset_specification import DatasetSpecification
 from mario.metadata import Metadata
-from extract.query_builder import QueryBuilder
 
 
 class MockQueryBuilder(QueryBuilder):

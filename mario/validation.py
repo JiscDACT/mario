@@ -3,10 +3,11 @@ from enum import Enum
 
 import metadata
 from extract.data_extractor import Configuration
-from mario.dataset_specification import DatasetSpecification, Measure
 from mapping import FieldMapping
-from mario.metadata import Metadata
 from metadata import Item
+
+from mario.dataset_specification import DatasetSpecification, Measure
+from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)
 
@@ -174,10 +175,10 @@ class Validator:
             metadata_domain = item.get_property('domain')
             for element in data_domain:
                 if element not in metadata_domain:
-                    self.errors.append(f"Validation error: '{str(element)}' is not in domain of '{item.name}'")
+                    self.errors.append(f"Validation error: '{element!s}' is not in domain of '{item.name}'")
             for metadata_element in metadata_domain:
                 if metadata_element not in data_domain:
-                    self.warnings.append(f"Validation warning: '{str(metadata_element)}' is in domain of '{item.name}' but not present in the data")
+                    self.warnings.append(f"Validation warning: '{metadata_element!s}' is in domain of '{item.name}' but not present in the data")
 
     def check_range(self, item: Item):
         """ Checks whether the values of an item fall within expected range """
@@ -186,9 +187,9 @@ class Validator:
             max_value = item.get_property('range')[1]
             data_min, data_max = self.__get_minimum_maximum_values__(item)
             if data_min < min_value:
-                self.errors.append(f"Validation error: '{item.name}': '{str(data_min)}' is less than '{str(min_value)}'")
+                self.errors.append(f"Validation error: '{item.name}': '{data_min!s}' is less than '{min_value!s}'")
             if data_max > max_value:
-                self.errors.append(f"Validation error: '{item.name}': '{str(data_max)}' is greater than '{str(max_value)}'")
+                self.errors.append(f"Validation error: '{item.name}': '{data_max!s}' is greater than '{max_value!s}'")
 
     def check_pattern_match(self, item: Item):
         """ Checks that the values for an item match the pattern in the specification """
@@ -199,7 +200,7 @@ class Validator:
             for value in values:
                 if value is not None:
                     if not re.match(pattern, str(value)):
-                        self.errors.append(f"Validation error: '{item.name}': '{str(value)}' does not match the pattern '{str(item.get_property('pattern'))}'")
+                        self.errors.append(f"Validation error: '{item.name}': '{value!s}' does not match the pattern '{item.get_property('pattern')!s}'")
 
     def check_quality_checks(self, item: Item):
         """ Checks whether an item has any quality rules used in validation """

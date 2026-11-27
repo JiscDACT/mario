@@ -1,7 +1,12 @@
-from extract.query_builder import ViewBasedQueryBuilder, SubsetQueryBuilder, get_formatted_query
 from extract.data_extractor import Configuration
-from mario.metadata import Metadata, Item
-from mario.dataset_specification import DatasetSpecification, Constraint, Measure
+from extract.query_builder import (
+    SubsetQueryBuilder,
+    ViewBasedQueryBuilder,
+    get_formatted_query,
+)
+
+from mario.dataset_specification import Constraint, DatasetSpecification, Measure
+from mario.metadata import Item, Metadata
 
 
 def test_query_builder():
