@@ -109,6 +109,9 @@ class StreamingDataExtractor(DataExtractor):
         apart from chunks of rows as they are read.
         Optionally, data can be validated as it is read.
         """
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
         options = OutputOptions(**kwargs)
         self.__build_query__()
         logger.info("Executing query")

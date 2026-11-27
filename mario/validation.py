@@ -198,16 +198,13 @@ class Validator:
             values = self.__get_column_values__(item)
             pattern = re.compile(item.get_property('pattern'))
             for value in values:
-                if value is not None:
-                    if not re.match(pattern, str(value)):
-                        self.errors.append(f"Validation error: '{item.name}': '{value!s}' does not match the pattern '{item.get_property('pattern')!s}'")
+                if value is not None and not re.match(pattern, str(value)):
+                    self.errors.append(f"Validation error: '{item.name}': '{value!s}' does not match the pattern '{item.get_property('pattern')!s}'")
 
     def check_quality_checks(self, item: Item):
         """ Checks whether an item has any quality rules used in validation """
-        if item.get_property('formula') is None:
-            if item.get_property('range') is None:
-                if item.get_property('domain') is None:
-                    if item.get_property('pattern') is None:
+        if (item.get_property('formula') is None and item.get_property('range') is None
+                and item.get_property('domain') is None) and item.get_property('pattern') is None:
                         self.warnings.append(f"Validation warning: '{item.name}' has no quality rules.")
 
     def validate_data_item(self, item, allow_nulls=True):

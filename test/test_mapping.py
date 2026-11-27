@@ -11,10 +11,11 @@ from mario.utils import gzip_file
 
 
 class DummyMapping:
-    as_logical = {
-        "col1": "Column 1",
-        "col2": "Column 2",
-    }
+    def __init__(self):
+        self.as_logical = {
+            "col1": "Column 1",
+            "col2": "Column 2",
+        }
 
 
 def test_rewrite_csv_header_success(tmp_path):

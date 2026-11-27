@@ -2,6 +2,8 @@ import json
 
 from mario.base import Attribute, MarioBase
 
+VALID_AGGREGATIONS = ["sum", "avg", "min", "max", "count", "median"]
+
 
 class Constraint:
     def __init__(self, item: str | None = None, allowed_values: list[str] | None  = None):
@@ -10,8 +12,6 @@ class Constraint:
 
 
 class Measure:
-    VALID_AGGREGATIONS = ["sum", "avg", "min", "max", "count", "median"]
-
     def __init__(self,
                  name: str,
                  round_to = None,
@@ -155,7 +155,7 @@ class DatasetSpecification(MarioBase):
                 continue
             if not measure.name:
                 self.errors.append(f"Measure at index {idx!s} is missing 'name'")
-            if measure.aggregation and measure.aggregation not in Measure.VALID_AGGREGATIONS:
+            if measure.aggregation and measure.aggregation not in VALID_AGGREGATIONS:
                 self.errors.append(f"Measure {measure.name} has unsupported aggregation '{measure.aggregation}'")
 
     def check_constraints(self):

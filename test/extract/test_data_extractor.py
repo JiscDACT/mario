@@ -135,8 +135,7 @@ def test_stream_sql_to_csv_with_validation():
         metadata=metadata,
         configuration=configuration
     )
-    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
-        with pytest.raises(ValueError):
+    with tempfile.NamedTemporaryFile(suffix='.csv') and pytest.raises(ValueError) as file:
             extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
 
 

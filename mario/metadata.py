@@ -88,9 +88,9 @@ class Metadata(Item):
         else:
             name = item
 
-        for item in self._items:
-            if item.name == name:
-                return item
+        for _item in self._items:
+            if _item.name == name:
+                return _item
         return None
 
     @property

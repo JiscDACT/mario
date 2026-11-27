@@ -81,9 +81,8 @@ class ExcelBuilder:
 
     def __create_data_page__(self):
 
-        if self.options.validate:
-            if not self.data_extractor.validate_data(allow_nulls=self.options.allow_nulls):
-                raise ValueError("Validation error")
+        if self.options.validate and not self.data_extractor.validate_data(allow_nulls=self.options.allow_nulls):
+            raise ValueError("Validation error")
 
         df: DataFrame = self.data_extractor.get_data_frame(
             minimise=self.options.minimise,

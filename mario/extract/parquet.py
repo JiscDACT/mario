@@ -9,10 +9,7 @@ class ParquetExtractor(Extractor):
     def extract(self) -> DataFrame:
         assert self.configuration.file_path
 
-        columns = []
-
-        for dimension in self.dataset_specification.dimensions:
-            columns.append(dimension)
+        columns = self.dataset_specification.dimensions.copy()
 
         for measure in self.dataset_specification.measures:
             if measure.formula is None:
