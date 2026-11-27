@@ -11,7 +11,10 @@ from metadata import Metadata
 
 from mario.api.aws import get_auth
 from mario.api.metadata import MetadataAPI
-from mario.dataset_specification import Constraint, DatasetSpecification
+from mario.dataset_specification import (
+    DatasetSpecification,
+    dataset_to_json,
+)
 from mario.mapping import FieldMapping
 
 log = logging.getLogger(__name__)
@@ -41,12 +44,14 @@ class DataAPI:
     def get_data(self, dataset: DatasetSpecification, metadata: Metadata | None) -> pd.DataFrame:
         validate_dataset(dataset)
 
-        payload = dataset_to_payload(dataset)
-        url = f"{self.BASE_URL}/v1/data/query"
+        payload = dataset_to_json(dataset)
+        # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
+        #   that handles measures as a list of strings
+        payload['measures'] = [m['name'] for m in payload['measures']]
+        # TODO as of Nov 2026, the Data API doesn't know to handle onward_use
+        payload.pop(DatasetSpecification.ONWARD_USE)
 
-        # Get the metadata if necessary
-        if not metadata:
-            metadata = MetadataAPI().get_metadata(payload)
+        url = f"{self.BASE_URL}/v1/data/query"
 
         # Run the query
         auth = get_auth()
@@ -68,6 +73,12 @@ class DataAPI:
         # Download and process the CSV
         response = requests.get(download_url, timeout=300)
         response.raise_for_status()
+
+        # Get the metadata if necessary
+        if not metadata:
+           metadata = MetadataAPI().get_metadata(dataset)
+
+        # Load CSV into a dataframe
         df = load_csv(
             filepath_or_buffer=StringIO(response.text),
             dataset_specification=dataset,
@@ -81,15 +92,11 @@ class DataAPI:
 
 
 def filter_measures(dataset: DatasetSpecification) -> DatasetSpecification:
-    # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
-    #   that handles measures as a list of strings
     ds = deepcopy(dataset)
     ds.measures.clear()
     for measure in dataset.measures:
-        if isinstance(measure, str):
+        if not measure.formula:
             ds.measures.append(measure)
-        elif "formula" not in measure:
-            ds.measures.append(measure["name"])
     return ds
 
 
@@ -104,44 +111,3 @@ def validate_dataset(dataset: DatasetSpecification):
             "Dataset must contain at least one non-formula measure"
         )
 
-
-def dataset_to_payload(dataset: DatasetSpecification) -> dict:
-    """
-    Converts a DatasetSpecification into a payload-ready JSON
-    structure, only including properties that are understood and
-    needed by the Data API
-    :param dataset: a DatasetSpecification
-    :return: dict ready for API
-    """
-    # Remove formula-based measures
-    #  as these are not necessarily in metadata or data.
-    ds = filter_measures(dataset)
-
-    payload = {
-        "name": ds.name or "dataset API result",
-        "datasource": ds.get_property('datasource'),
-        "dimensions": ds.dimensions,
-        "measures": ds.measures,
-        "scope": ds.get_property('scope'),
-        "context": ds.get_property('context'),
-    }
-
-    # Convert onwards use category into a constraint
-    if 'onwardsUseCategory' in dataset.properties:
-        category = str(dataset.get_property('onwardsUseCategory'))
-        oc_constraint = Constraint()
-        oc_constraint.item = 'onward_use_category_' + category
-        oc_constraint.allowed_values = [1]
-        if dataset.constraints is None:
-            dataset.constraints = []
-        dataset.constraints.append(oc_constraint)
-
-    if dataset.constraints:
-        constraints = []
-        for constraint in dataset.constraints:
-            if constraint.item and constraint.allowed_values:
-                constraints.append({"item": constraint.item, "allowedValues": constraint.allowed_values})
-        payload["constraints"] = constraints
-
-
-    return payload
