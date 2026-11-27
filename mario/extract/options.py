@@ -32,4 +32,4 @@ class CsvOptions(OutputOptions):
 class ExcelOptions(OutputOptions):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.template_path = kwargs.get('template_path', '../../excel_template.xlsx')
+        self.template_path = kwargs.get('template_path', 'excel_template.xlsx')
