@@ -1,0 +1,49 @@
+from dataset_specification import DatasetSpecification
+from extract.configuration import Configuration
+from mapping import FieldMapping
+from metadata import Metadata
+
+
+def get_extractor(
+        configuration: Configuration,
+        dataset_specification: DatasetSpecification,
+        metadata: Metadata,
+        mapping: FieldMapping,
+):
+    if not configuration:
+        raise ValueError("No configuration provided")
+    if configuration.file_path is not None and configuration.file_path.endswith('.csv'):
+        from mario.extract.csv import CsvExtractor
+        return CsvExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping
+        )
+    elif configuration.hook is not None:
+        from mario.extract.airflow import AirflowExtractor
+        return AirflowExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping
+        )
+    elif configuration.connection_string is not None:
+        from mario.extract.sql import SqlExtractor
+        return SqlExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping
+        )
+    elif configuration.api_url is not None:
+        from mario.api.data import DataAPIExtractor
+        return DataAPIExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping
+        )
+    raise ValueError(
+        "Unable to determine extractor type"
+    )

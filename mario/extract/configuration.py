@@ -10,6 +10,7 @@ class Configuration:
 
     def __init__(self,
                  connection_string: str | None = None,
+                 api_url: str | None = None,
                  hook=None,
                  view: str | None = None,
                  schema: str | None = None,
@@ -19,6 +20,7 @@ class Configuration:
                  query_format=None
                  ):
         self.connection_string = connection_string
+        self.api_url = api_url
         self.hook = hook
         self.view = view
         self.schema = schema

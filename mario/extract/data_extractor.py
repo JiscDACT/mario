@@ -4,10 +4,11 @@ from abc import abstractmethod, ABC
 import pandas as pd
 from pandas import DataFrame
 
+from mario.extract import factory
 from mario.extract.configuration import Configuration
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.metadata import Metadata
-from extract.options import CsvOptions
+from mario.extract.options import CsvOptions
 from mario.mapping import FieldMapping
 
 logger = logging.getLogger(__name__)
@@ -45,42 +46,6 @@ class DataFrameSource(Extractor):
         return self.dataframe
 
 
-def get_extractor(
-        configuration: Configuration,
-        dataset_specification: DatasetSpecification,
-        metadata: Metadata,
-        mapping: FieldMapping,
-):
-    if not configuration:
-        raise ValueError("No configuration provided")
-    if configuration.file_path is not None and configuration.file_path.endswith('.csv'):
-        from mario.extract.csv import CsvExtractor
-        return CsvExtractor(
-            configuration=configuration,
-            dataset_specification=dataset_specification,
-            metadata=metadata,
-            mapping=mapping
-        )
-    elif configuration.hook is not None:
-        from mario.extract.airflow import AirflowExtractor
-        return AirflowExtractor(
-            configuration=configuration,
-            dataset_specification=dataset_specification,
-            metadata=metadata,
-            mapping=mapping
-        )
-    elif configuration.connection_string is not None:
-        from mario.extract.sql import SqlExtractor
-        return SqlExtractor(
-            configuration=configuration,
-            dataset_specification=dataset_specification,
-            metadata=metadata,
-            mapping=mapping
-        )
-    raise ValueError(
-        "Unable to determine extractor type"
-    )
-
 class DataExtractor:
 
     def __init__(self,
@@ -102,7 +67,7 @@ class DataExtractor:
 
         # Configure dataframe extractor
         if extractor is None:
-            self.extractor: Extractor = get_extractor(
+            self.extractor: Extractor = factory.get_extractor(
                 configuration=configuration,
                 dataset_specification=dataset_specification,
                 metadata=metadata,
