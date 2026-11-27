@@ -33,7 +33,7 @@ class Validator:
 
     def __init__(self,
                  dataset_specification: DatasetSpecification,
-                 metadata: Metadata
+                 metadata: Metadata | None = None,
                  ):
         self.dataset_specification = dataset_specification
         self.metadata = metadata
@@ -253,9 +253,9 @@ class DataFrameValidator(Validator):
     use a dataframe as their internal representation.
     """
     def __init__(self,
-                 dataset_specification: DatasetSpecification,
-                 metadata: Metadata,
                  data,
+                 dataset_specification: DatasetSpecification,
+                 metadata: Metadata | None = None,
                  ):
         super().__init__(dataset_specification, metadata)
         self.data = data
