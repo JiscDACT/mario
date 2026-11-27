@@ -1,6 +1,7 @@
 import pyarrow.parquet as pq
 from pandas import DataFrame
 
+from extract.csv import apply_constraints, minimise_df
 from mario.extract.data_extractor import Extractor
 
 
@@ -15,6 +16,10 @@ class ParquetExtractor(Extractor):
             if measure.formula is None:
                 columns.append(measure.name)
 
+        # Constraint columns are required for filtering
+        for constraint in self.dataset_specification.effective_constraints:
+            columns.append(constraint.item)
+
         # remove duplicates whilst preserving order
         columns = list(dict.fromkeys(columns))
 
@@ -25,8 +30,10 @@ class ParquetExtractor(Extractor):
 
         df = table.to_pandas()
 
+        # Normalise column names
         df.columns = [c.strip() for c in df.columns]
 
+        # Normalise dimensions
         for dimension in self.dataset_specification.dimensions:
             if dimension in df.columns:
                 df[dimension] = (
@@ -34,5 +41,17 @@ class ParquetExtractor(Extractor):
                     .astype(str)
                     .str.strip()
                 )
+
+        # Apply dataset constraints
+        df = apply_constraints(
+            df,
+            self.dataset_specification
+        )
+
+        # Remove constraint-only columns
+        df = minimise_df(
+            df,
+            self.dataset_specification
+        )
 
         return df

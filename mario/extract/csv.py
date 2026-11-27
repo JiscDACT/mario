@@ -130,6 +130,23 @@ def minimise_df(df: pd.DataFrame, dataset_specification: DatasetSpecification):
     )
     return df[[col for col in df.columns if col in valid_columns]]
 
+def apply_constraints(
+    df: pd.DataFrame,
+    dataset: DatasetSpecification
+):
+    for constraint in dataset.effective_constraints:
+        if constraint.item not in df.columns:
+            raise ValueError(
+                f"Cannot apply constraint '{constraint.item}': "
+                f"column not found in dataframe. "
+                f"Available columns: {list(df.columns)}"
+            )
+        df = df[
+            df[constraint.item].isin(
+                constraint.allowed_values
+            )
+        ]
+    return df
 
 def load_csv_with_types(
         filepath_or_buffer,
@@ -215,7 +232,11 @@ def load_csv(filepath_or_buffer,
     # Strip spaces from output columns
     df.columns = [c.strip() for c in df.columns]
 
+    # Apply constraints
+    df = apply_constraints(df, dataset_specification)
+
     # Remove columns not in dataset spec
     df = minimise_df(df, dataset_specification)
+
 
     return df
