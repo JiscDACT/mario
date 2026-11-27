@@ -115,6 +115,14 @@ class DatasetSpecification(MarioBase):
                 )
             )
 
+        if self.years:
+            constraints.append(
+                Constraint(
+                    item="Academic year start",
+                    allowed_values=self.years,
+                )
+            )
+
         return constraints
 
     @constraints.setter
@@ -137,8 +145,8 @@ class DatasetSpecification(MarioBase):
     @property
     def years(self) -> list[int]:
         _years = []
-        if 'years' in self.properties:
-            _years = self.properties['years'].split(',')
+        if DatasetSpecification.YEARS in self.properties:
+            _years = self.properties[DatasetSpecification.YEARS].split(',')
             _years = [int(y.strip()[:4]) for y in _years]
         return _years
 

@@ -110,7 +110,6 @@ class SubsetQueryBuilder(QueryBuilder):
         assert self.configuration.schema
 
         self.table = Table(self.configuration.view, schema=self.configuration.schema)
-        self.years = self.dataset_specification.get_property(DatasetSpecification.YEARS)
         logger.debug("Query builder using table " + str(self.table))
 
 

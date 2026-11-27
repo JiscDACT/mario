@@ -334,3 +334,36 @@ def test_items_returns_dimensions_and_measure_objects():
         "Age",
         measure,
     ]
+
+
+def test_effective_constraints_adds_year_constraint():
+    dataset = DatasetSpecification()
+
+    dataset.set_property(
+        DatasetSpecification.YEARS,
+        "2021/22,2022/23",
+    )
+
+    constraints = dataset.effective_constraints
+
+    assert len(constraints) == 1
+
+    constraint = constraints[0]
+
+    assert constraint.item == "Academic year start"
+    assert constraint.allowed_values == [2021, 2022]
+
+
+def test_get_item_names_includes_derived_year_constraint():
+    dataset = DatasetSpecification()
+
+    dataset.set_property(
+        DatasetSpecification.YEARS,
+        "2021/22",
+    )
+
+    items = dataset.get_item_names(
+        include_constraints=True
+    )
+
+    assert "Academic year start" in items
