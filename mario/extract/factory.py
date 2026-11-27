@@ -7,8 +7,8 @@ from metadata import Metadata
 def get_extractor(
         configuration: Configuration,
         dataset_specification: DatasetSpecification,
-        metadata: Metadata,
-        mapping: FieldMapping,
+        metadata: Metadata | None = None,
+        mapping: FieldMapping | None = None,
 ):
     if not configuration:
         raise ValueError("No configuration provided")

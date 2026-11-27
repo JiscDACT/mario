@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 def build_query(
         configuration: Configuration,
         dataset_specification: DatasetSpecification,
-        metadata: Metadata) -> list:
+        metadata: Metadata | None = None) -> list:
     logger.info("Building query")
     if configuration.query_builder is not None:
         query_builder: QueryBuilder = configuration.query_builder(
@@ -182,14 +182,15 @@ class SubsetQueryBuilder(QueryBuilder):
         for constraint in self.dataset_specification.constraints:
             column = self.mapping.as_physical[constraint.item]
             placeholders = []
-            for i in range(len(constraint.allowed_values)):
-                parameter_name = to_snake_case(column) + str(i)
-                # Postgres style.
-                # TODO Probably need some way of identifying which parameter style to apply.
-                parameter = Parameter('%('+parameter_name+')s')
-                placeholders.append(parameter)
-                parameters[parameter_name] = constraint.allowed_values[i]
-            clauses.append(self.table[column].isin(placeholders))
+            if constraint.allowed_values:
+                for i in range(len(constraint.allowed_values)):
+                    parameter_name = to_snake_case(column) + str(i)
+                    # Postgres style.
+                    # TODO Probably need some way of identifying which parameter style to apply.
+                    parameter = Parameter('%('+parameter_name+')s')
+                    placeholders.append(parameter)
+                    parameters[parameter_name] = constraint.allowed_values[i]
+                clauses.append(self.table[column].isin(placeholders))
 
         q = q.where(Criterion.all(clauses))
         return q, parameters
