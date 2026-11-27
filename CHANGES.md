@@ -8,10 +8,10 @@ on supporting the common standards for configuration-driven data pipelines and s
 * Support for Data API and Metadata API
 
 ## Improved
-* Core models: DatasetSpecification, Metadata and Manifests are mapped to
-current standards, and also include full validation support
-* Extractors: The refactored DataExtractor has a more logical structure, 
-and now also supports Parquet files
+* Core models: DatasetSpecification, Metadata and Manifests are mapped to current standards, and also include full validation support
+* Extractor classes: The refactored DataExtractor has a more logical structure, making it easier to add more data sources
+* Consistent extraction behaviour: All extractors apply row constraints and column minimisation, not just SQL-based ones
+* Testing: More comprehensive test coverage
 
 ## Removed
 * Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library
