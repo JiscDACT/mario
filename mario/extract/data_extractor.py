@@ -24,8 +24,8 @@ class Extractor(ABC):
     def __init__(self,
                  configuration: Configuration,
                  dataset_specification: DatasetSpecification,
-                 metadata: Metadata,
-                 mapping: FieldMapping,
+                 metadata: Metadata | None = None,
+                 mapping: FieldMapping | None = None,
                  ):
         self.configuration = configuration
         self.dataset_specification = dataset_specification
@@ -51,7 +51,7 @@ class DataExtractor:
     def __init__(self,
                  configuration: Configuration,
                  dataset_specification: DatasetSpecification,
-                 metadata: Metadata,
+                 metadata: Metadata | None = None,
                  extractor: Extractor | None = None):
         self.configuration = configuration
         self.dataset_specification = dataset_specification
@@ -121,8 +121,8 @@ class DataExtractor:
         from mario.validation import DataFrameValidator
 
         validator = DataFrameValidator(
-            self.dataset_specification,
-            self.metadata,
+            dataset_specification=self.dataset_specification,
+            metadata=self.metadata,
             data=data
         )
         return validator.validate_data(allow_nulls)
