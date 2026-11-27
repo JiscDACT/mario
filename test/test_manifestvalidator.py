@@ -189,7 +189,7 @@ def test_constraint_missing_allowed_values():
     ]
     manifest_path = create_manifest_file(manifest)
     errors, _warnings = validator.validate(manifest_path)
-    assert ("Constraint at index 0 is missing 'allowedValues'" in errors)
+    assert "Constraint at index 0 is missing 'allowedValues'" in errors
     os.remove(manifest_path)
 
 def test_constraint_empty_allowed_values():
@@ -203,7 +203,7 @@ def test_constraint_empty_allowed_values():
     ]
     manifest_path = create_manifest_file(manifest)
     errors, _warnings = validator.validate(manifest_path)
-    assert ("Constraint at index 0 is missing 'allowedValues'" in errors)
+    assert "Constraint at index 0 is missing 'allowedValues'" in errors
     os.remove(manifest_path)
 
 def test_constraint_domain_validation():
