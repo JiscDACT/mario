@@ -28,21 +28,26 @@ class MetadataAPI:
         self._metadata_cache = {}
         self._repository_cache = {}
 
-    def get_metadata(self, dataset):
+    def get_metadata(self, dataset: DatasetSpecification):
         log.info("Loading metadata from API")
 
         cache_key = dataset.get_property("path")
         if cache_key in self._metadata_cache:
             return self._metadata_cache[cache_key]
 
-        dataset = dataset_to_json(dataset)
+        payload = dataset_to_json(dataset)
+
+        # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
+        #   that handles measures as a list of strings
+        payload['measures'] = [m['name'] for m in payload['measures']]
+
 
         url = f"{self.BASE_URL}/v1/metadata/specification"
 
         response = requests.post(
             url,
             auth=get_auth(),
-            json=dataset
+            json=payload
         )
         response.raise_for_status()
 
