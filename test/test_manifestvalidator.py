@@ -63,15 +63,15 @@ def get_valid_manifest():
     }
 
 def create_manifest_file(manifest):
-    temp_file = tempfile.NamedTemporaryFile(
+    with tempfile.NamedTemporaryFile(
         delete=False,
         suffix=".json",
         mode="w",
         encoding="utf-8"
-    )
-    json.dump(manifest, temp_file)
-    temp_file.flush()
-    temp_file.close()
+    ) as temp_file:
+        json.dump(manifest, temp_file)
+        temp_file.flush()
+        temp_file.close()
     return temp_file.name
 
 def test_valid_manifest():

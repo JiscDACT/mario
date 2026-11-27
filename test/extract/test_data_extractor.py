@@ -64,9 +64,9 @@ def test_stream_sql_to_csv():
         metadata=METADATA,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.csv')
-    extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
-    df = pd.read_csv(file)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
+        df = pd.read_csv(file)
     assert len(df) == 10194
 
 
@@ -110,9 +110,9 @@ def test_stream_sql_to_parquet():
         metadata=METADATA,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.parquet')
-    extractor.stream_sql_to_parquet(file_path=file.name, chunk_size=1000)
-    df = pd.read_parquet(file)
+    with tempfile.NamedTemporaryFile(suffix='.parquet') as file:
+        extractor.stream_sql_to_parquet(file_path=file.name, chunk_size=1000)
+        df = pd.read_parquet(file)
     assert len(df) == 10194
 
 
@@ -135,9 +135,9 @@ def test_stream_sql_to_csv_with_validation():
         metadata=metadata,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.csv')
-    with pytest.raises(ValueError):
-        extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        with pytest.raises(ValueError):
+            extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
 
 
 def test_stream_sql_to_csv_with_minimisation():
@@ -159,9 +159,9 @@ def test_stream_sql_to_csv_with_minimisation():
         metadata=METADATA,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.csv')
-    extractor.stream_sql_to_csv(file_path=file.name, validate=False, minimise=True, chunk_size=1000)
-    df = pd.read_csv(file.name)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        extractor.stream_sql_to_csv(file_path=file.name, validate=False, minimise=True, chunk_size=1000)
+        df = pd.read_csv(file.name)
     assert 'Ship Mode' not in df.columns
 
 
@@ -194,13 +194,13 @@ def test_column_mapping():
         metadata=metadata,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.csv')
-    extractor.stream_sql_to_csv(
-        file_path=file.name,
-        validate=True,
-        chunk_size=1000
-    )
-    df = pd.read_csv(file.name)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        extractor.stream_sql_to_csv(
+            file_path=file.name,
+            validate=True,
+            chunk_size=1000
+        )
+        df = pd.read_csv(file.name)
     assert 'Region' in df.columns
 
 
@@ -270,9 +270,9 @@ def test_stream_sql_subset_to_csv_with_total():
         metadata=METADATA,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.csv')
-    extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
-    df = pd.read_csv(file)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
+        df = pd.read_csv(file)
     assert len(df) == 1849
     assert round(extractor.get_total(), 4) == 2326534.3543
     assert round(extractor.get_total(measure=Measure('Sales')), 4) == 2326534.3543
@@ -298,10 +298,10 @@ def test_stream_sql_view_to_csv_with_total():
         metadata=METADATA,
         configuration=configuration
     )
-    file = tempfile.NamedTemporaryFile(suffix='.csv')
-    extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
-    total = extractor.get_total()
-    df = pd.read_csv(file)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
+        total = extractor.get_total()
+        df = pd.read_csv(file)
     assert len(df) == 10194
     assert round(total, 2) == 2326534.35
 
