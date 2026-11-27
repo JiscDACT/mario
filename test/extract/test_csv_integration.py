@@ -2,14 +2,16 @@ from io import StringIO
 from unittest.mock import Mock
 
 import pandas as pd
-from dataset_specification import DatasetSpecification
+import pytest
+
+from dataset_specification import DatasetSpecification, Constraint
 from extract.csv import load_csv
 from mapping import FieldMapping
 
 from test.extract.test_extract_csv import create_item, create_metadata
 
 
-class DummyMapping:
+class DummyMapping(FieldMapping):
     def map_item(self, name):
         return {
             "logical_id": "physical_id",
@@ -256,3 +258,132 @@ def test_load_csv_from_file_path_returns_dataframe(tmp_path):
 
     assert result is not None
     assert len(result) == 1
+
+
+def test_load_csv_applies_constraint():
+    metadata = create_metadata(
+        [
+            create_item("gender", {"format": "string"}),
+            create_item("id", {"format": "Int32"}),
+        ]
+    )
+
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["id"]
+    dataset.constraints = [
+        Constraint(
+            item="gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    csv_data = StringIO(
+        "gender,id\n"
+        "Male,1\n"
+        "Female,2\n"
+        "Male,3\n"
+    )
+
+    df = load_csv(
+        csv_data,
+        dataset,
+        metadata,
+        FieldMapping(
+            query_format=None,
+            metadata=metadata,
+            items=dataset.get_item_names(
+                include_constraints=True
+            ),
+        ),
+    )
+
+    assert df["id"].tolist() == [1, 3]
+    assert list(df.columns) == ["id"]
+
+
+def test_load_csv_applies_effective_onward_use_constraint():
+    metadata = create_metadata(
+        [
+            create_item(
+                "Onward use category 2",
+                {"format": "Int32"},
+            ),
+            create_item(
+                "id",
+                {"format": "Int32"},
+            ),
+        ]
+    )
+
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["id"]
+    dataset.set_property(
+        DatasetSpecification.ONWARD_USE,
+        2,
+    )
+
+    csv_data = StringIO(
+        "Onward use category 2,id\n"
+        "1,1\n"
+        "0,2\n"
+        "1,3\n"
+    )
+
+    df = load_csv(
+        csv_data,
+        dataset,
+        metadata,
+        FieldMapping(
+            query_format=None,
+            metadata=metadata,
+            items=dataset.get_item_names(
+                include_constraints=True
+            ),
+        ),
+    )
+
+    assert df["id"].tolist() == [1, 3]
+    assert list(df.columns) == ["id"]
+
+
+def test_load_csv_raises_when_constraint_column_missing():
+    metadata = create_metadata(
+        [
+            create_item(
+                "id",
+                {"format": "Int32"},
+            ),
+        ]
+    )
+
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["id"]
+    dataset.constraints = [
+        Constraint(
+            item="gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    csv_data = StringIO(
+        "id\n"
+        "1\n"
+        "2\n"
+    )
+
+    with pytest.raises(ValueError) as exc_info:
+        load_csv(
+            csv_data,
+            dataset,
+            metadata,
+            FieldMapping(
+                query_format=None,
+                metadata=metadata,
+                items=dataset.get_item_names(
+                    include_constraints=True
+                ),
+            ),
+        )
+
+    assert "gender" in str(exc_info.value)
+    assert "column not found" in str(exc_info.value)

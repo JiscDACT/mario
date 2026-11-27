@@ -1,0 +1,136 @@
+import pandas as pd
+import pytest
+
+from extract.configuration import Configuration
+from mario.dataset_specification import (
+    Constraint,
+    DatasetSpecification,
+    Measure,
+)
+from mario.extract.parquet import ParquetExtractor
+
+
+class DummyConfiguration(Configuration):
+    def __init__(self, file_path):
+        self.file_path = file_path
+
+
+def test_parquet_extractor_applies_constraints_and_minimises(
+    tmp_path,
+):
+    df = pd.DataFrame(
+        {
+            "Gender": ["Male", "Female", "Male"],
+            "Age": ["18", "19", "20"],
+            "Student Count": [10, 20, 30],
+        }
+    )
+
+    parquet_file = tmp_path / "test.parquet"
+    df.to_parquet(parquet_file)
+
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["Age"]
+    dataset.measures = [
+        Measure("Student Count")
+    ]
+    dataset.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    extractor = ParquetExtractor(
+        configuration=DummyConfiguration(
+            str(parquet_file)
+        ),
+        dataset_specification=dataset,
+        metadata=None,
+    )
+
+    result = extractor.extract()
+
+    expected = pd.DataFrame(
+        {
+            "Age": ["18", "20"],
+            "Student Count": [10, 30],
+        }
+    )
+
+    pd.testing.assert_frame_equal(
+        result.reset_index(drop=True),
+        expected,
+    )
+
+def test_parquet_extractor_fails_when_constraint_column_missing(
+    tmp_path,
+):
+    df = pd.DataFrame(
+        {
+            "Age": ["18", "19"],
+            "Student Count": [10, 20],
+        }
+    )
+
+    parquet_file = tmp_path / "test.parquet"
+    df.to_parquet(parquet_file)
+
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["Age"]
+    dataset.measures = [
+        Measure("Student Count")
+    ]
+    dataset.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    extractor = ParquetExtractor(
+        configuration=DummyConfiguration(str(parquet_file)),
+        dataset_specification=dataset,
+        metadata=None,
+    )
+
+    with pytest.raises(Exception):
+        extractor.extract()
+
+
+def test_parquet_extractor_applies_effective_constraints(
+    tmp_path,
+):
+    df = pd.DataFrame(
+        {
+            "Onward use category 2": [1, 0, 1],
+            "Age": ["18", "19", "20"],
+            "Student Count": [10, 20, 30],
+        }
+    )
+
+    parquet_file = tmp_path / "test.parquet"
+    df.to_parquet(parquet_file)
+
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["Age"]
+    dataset.measures = [
+        Measure("Student Count")
+    ]
+    dataset.set_property(
+        DatasetSpecification.ONWARD_USE,
+        2,
+    )
+
+    extractor = ParquetExtractor(
+        configuration=DummyConfiguration(
+            str(parquet_file)
+        ),
+        dataset_specification=dataset,
+        metadata=None,
+    )
+
+    result = extractor.extract()
+
+    assert len(result) == 2
+    assert "Onward use category 2" not in result.columns
