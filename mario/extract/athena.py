@@ -3,12 +3,15 @@ import logging
 import numbers
 import os
 import re
+import tempfile
 
 import awswrangler as wr
-from extract.options import CsvOptions
+import pandas as pd
 from pyathena import connect
 
 from mario.extract.configuration import Configuration
+from mario.extract.csv import CsvExtractor
+from mario.extract.options import CsvOptions
 from mario.extract.query_builder import build_query
 from mario.extract.sql import SqlExtractor
 from mario.extract.streaming import StreamingDataExtractor
@@ -112,6 +115,22 @@ class AthenaDataExtractor(StreamingDataExtractor):
         s3_uri = meta["QueryExecution"]["ResultConfiguration"]["OutputLocation"]
 
         return s3_uri
+
+    def get_data_frame(self) -> pd.DataFrame:
+        """
+        Download the CSV file, and extract it with a CsvExtractor
+        """
+        with tempfile.NamedTemporaryFile() as tmp:
+            self.save_data_as_csv(tmp.name)
+            configuration = Configuration()
+            configuration.file_path = tmp.name
+            csv_extractor = CsvExtractor(
+                configuration=configuration,
+                dataset_specification=self.dataset_specification,
+                metadata=self.metadata,
+            )
+            df = csv_extractor.extract()
+        return df
 
     def save_data_as_parquet(self, file_path: str, **kwargs):
         raise NotImplementedError(
