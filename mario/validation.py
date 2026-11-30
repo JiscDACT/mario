@@ -1,5 +1,4 @@
 import logging
-from enum import Enum
 
 import metadata
 from extract.data_extractor import Configuration
@@ -8,21 +7,13 @@ from metadata import Item
 
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.metadata import Metadata
+from mario.data_types import (
+    LogicalDataType,
+    get_type_definition, infer_logical_type, infer_sql_type,
+)
 
 logger = logging.getLogger(__name__)
 
-
-class DataTypes(Enum):
-    """
-    Base data types, that are mapped onto specific
-    types used in Pandas, Hyper, SQL etc
-    """
-    TEXT = 'text'
-    DATE = 'date'
-    INT = 'int'
-    DOUBLE = 'double'
-    DATETIME = 'datetime'
-    OBJECT = 'object'
 
 
 class Validator:
@@ -134,26 +125,24 @@ class Validator:
 
     def check_data_type(self, item: Item):
         """ Checks whether the item has the correct data type """
-        expected_data_type = item.get_property('datatype')
-        if expected_data_type is None:
+        expected_type = get_type_definition(
+            item
+        ).data_type
+
+        actual_type = self.__get_column_data_type__(
+            item
+        )
+
+        if actual_type == expected_type:
             return True
 
-        expected_data_type = DataTypes[expected_data_type.upper()]
-        actual_data_type = self.__get_column_data_type__(item)
-
-        if actual_data_type == expected_data_type:
+        if actual_type in (
+                LogicalDataType.DATE,
+                LogicalDataType.DATETIME,
+        ) and expected_type == LogicalDataType.DATE:
             return True
 
-        if actual_data_type == DataTypes.DATETIME and expected_data_type == DataTypes.DATE:
-            self.warnings.append(f"Validation warning: '{item.name}': expected {expected_data_type} but was {actual_data_type}")
-            return False
-
-        if actual_data_type == DataTypes.OBJECT and expected_data_type == DataTypes.DATE:
-            self.warnings.append(f"Validation warning: '{item.name}': expected {expected_data_type} but was {actual_data_type}"
-                                 f". This is probably due to a limitation of Pandas not having a native 'Date' type")
-            return False
-
-        self.errors.append(f"Validation error: '{item.name}' is of the wrong type - expected {expected_data_type}, actual {actual_data_type}")
+        self.errors.append(f"Validation error: '{item.name}' is of the wrong type - expected {expected_type}, actual {actual_type}")
         return False
 
     def check_column_present(self, item: Item):
@@ -261,21 +250,7 @@ class DataFrameValidator(Validator):
         self.data = data
 
     def __get_column_data_type__(self, item: Item):
-        column = item.name
-        data_type = str(self.data[column].dtype).lower()
-        if data_type in ['category', 'string']:
-            return DataTypes.TEXT
-        if data_type in ['float64', 'double[pyarrow]']:
-            return DataTypes.DOUBLE
-        if data_type in ['int', 'int64']:
-            return DataTypes.INT
-        if data_type in ['datetime64', 'datetime64[ns]']:
-            return DataTypes.DATETIME
-        if data_type in ['date32[day][pyarrow]']:
-            return DataTypes.DATE
-        if data_type in ['object']:
-            return DataTypes.OBJECT
-        return data_type
+        return infer_logical_type(str(self.data[item.name].dtype).lower())
 
     def __get_column_values__(self, item: Item):
         import pandas as pd
@@ -353,19 +328,15 @@ class SqlValidator(Validator):
               f" AND TABLE_SCHEMA='{self.schema}'" \
               f" AND COLUMN_NAME='{column}'"
         df = pd.read_sql(sql, self.connection)
-        type = df.at[0, 'dt']
-        if type in ['tinyint', 'int']:
-            return DataTypes.INT
-        elif type in ['char', 'varchar', 'nvarchar', 'varbinary', 'text']:
-            return DataTypes.TEXT
-        elif type in ['real', 'decimal', 'double precision']:
-            return DataTypes.DOUBLE
-        elif type in ['date']:
-            return DataTypes.DATE
-        elif type in ['datetime']:
-            return DataTypes.DATETIME
-        else:
-            return type
+        dtype = df.at[0, 'dt']
+        try:
+            return infer_sql_type(dtype)
+        except ValueError:
+            logger.warning(
+                "Unknown SQL type '%s'",
+                dtype,
+            )
+            return dtype
 
     def __get_minimum_maximum_values__(self, item:Item):
         import pandas as pd

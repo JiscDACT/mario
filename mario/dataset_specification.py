@@ -315,7 +315,7 @@ def dataset_specification_to_json(dataset_specification: DatasetSpecification, u
         ]
     }
     for prop in dataset_specification.properties:
-        if prop not in ['name', 'measures', 'dimensions', 'constraints']:
-            json_representation[prop] = dataset_specification.get_property(prop)
+        if prop.lower() not in ['name', 'measures', 'dimensions', 'constraints']:
+            json_representation[prop] = dataset_specification.get_property(prop.lower())
 
     return json_representation

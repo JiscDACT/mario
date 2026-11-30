@@ -44,6 +44,7 @@ def get_test_conf():
     country_of_he_provider.set_property('domain', ['England', 'Wales', 'Scotland', 'Northern Ireland'])
     number_field = Item()
     number_field.name = 'Number'
+    number_field.set_property('format', 'bigint')
     metadata.add_item(academic_year)
     metadata.add_item(mode_of_study)
     metadata.add_item(number_field)
@@ -178,6 +179,7 @@ def test_athena_validate():
         configuration=cfg_validator,
         metadata=metadata
     )
+    print(metadata.get_metadata('Number').properties)
     validator.validate_data(allow_nulls=False)
 
 

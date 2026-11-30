@@ -38,11 +38,11 @@ class MarioBase:
         ]
 
     def set_property(self, name, value):
-        self._properties[name] = value
+        self._properties[name.lower()] = value
 
     def get_property(self, name):
-        if name in self._properties:
-            return self._properties[name]
+        if name.lower() in self._properties:
+            return self._properties[name.lower()]
         return None
 
     def validate(self):

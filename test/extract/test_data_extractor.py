@@ -5,6 +5,8 @@ from copy import copy
 
 import pandas as pd
 import pytest
+
+from extract.csv import CsvExtractor
 from extract.data_extractor import Configuration, DataExtractor, DataFrameSource
 from extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
 from extract.streaming import PartitioningExtractor, StreamingDataExtractor
@@ -329,7 +331,14 @@ def test_validate_data_on_streaming_extractor():
 
 
 def test_dataframe_extractor():
-    df = pd.read_csv(ORDERS_PATH)
+    configuration = Configuration()
+    configuration.file_path = ORDERS_PATH
+    csv_extractor = CsvExtractor(
+        configuration=configuration,
+        dataset_specification=DATASET,
+        metadata=METADATA,
+    )
+    df = csv_extractor.extract()
     extractor = DataExtractor(
         configuration=Configuration(),
         dataset_specification=DATASET,
@@ -337,6 +346,19 @@ def test_dataframe_extractor():
         extractor=DataFrameSource(df)
     )
     assert extractor.validate_data(extractor.get_data_frame())
+    assert extractor.get_total() == 2326534.3543
+
+
+def test_dataframe_extractor_rejects_incorrect_column_types():
+    df = pd.read_csv(ORDERS_PATH)
+    extractor = DataExtractor(
+        configuration=Configuration(),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+        extractor=DataFrameSource(df)
+    )
+    with pytest.raises(ValueError):
+        extractor.validate_data(extractor.get_data_frame())
     assert extractor.get_total() == 2326534.3543
 
 

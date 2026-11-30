@@ -243,7 +243,7 @@ def test_category_anomalies():
 
     # Introduce a segmentation variable
     df = extractor.get_data_frame()
-    df['Year'] = df['Ship Date'].str[-4:]
+    df["Year"] = df["Ship Date"].dt.year.astype(str)
 
     validator = DataFrameValidator(
         dataset_specification=DATASET,
@@ -267,7 +267,7 @@ def test_all_checks():
 
     # Introduce a segmentation variable
     df = extractor.get_data_frame()
-    df['Year'] = df['Ship Date'].str[-4:]
+    df["Year"] = df["Ship Date"].dt.year.astype(str)
 
     validator = DataFrameValidator(
         dataset_specification=DATASET,
@@ -343,7 +343,8 @@ def test_check_anomalies_single_field():
 
     # Introduce a segmentation variable
     df = extractor.get_data_frame()
-    df['Year'] = df['Ship Date'].str[-4:]
+    df["Year"] = df["Ship Date"].dt.year.astype(str)
+
 
     validator = DataFrameValidator(
         dataset_specification=DATASET,

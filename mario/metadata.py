@@ -43,10 +43,12 @@ class Item(MarioBase):
             'definition_url': Attribute(str),
             'notes': Attribute(str),
             'complexity': Attribute(str),
-            'dataValue': Attribute(str),
+            'datavalue': Attribute(str),
             'identificationRisk': Attribute(str),
             'sensitivity': Attribute(str),
-            'special_category': Attribute(str)
+            'special_category': Attribute(str),
+            # Deprecated
+            'data_type': Attribute(str, deprecated=True),
         }
 
     @property

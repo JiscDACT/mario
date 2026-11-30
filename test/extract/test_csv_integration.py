@@ -29,7 +29,7 @@ class DummyMapping(FieldMapping):
 def test_load_csv_basic():
     metadata = create_metadata(
         [
-            create_item("id", {"format": "Int32"}),
+            create_item("id", {"format": "int"}),
             create_item("name", {"format": "string"}),
         ]
     )
@@ -50,7 +50,7 @@ def test_load_csv_basic():
     )
 
     assert list(df.columns) == ["id", "name"]
-    assert str(df["id"].dtype) == "Int32"
+    assert str(df["id"].dtype) == "Int32"  # pandas type
     assert str(df["name"].dtype) == "string"
     assert len(df) == 2
 
@@ -58,7 +58,7 @@ def test_load_csv_basic():
 def test_load_csv_ignores_missing_metadata():
     metadata = create_metadata(
         [
-            create_item("id", {"format": "Int32"}),
+            create_item("id", {"format": "int"}),
         ]
     )
 
@@ -84,7 +84,7 @@ def test_load_csv_ignores_missing_metadata():
 def test_load_csv_removed_extra_fields():
     metadata = create_metadata(
         [
-            create_item("id", {"format": "Int32"}),
+            create_item("id", {"format": "int"}),
         ]
     )
 
@@ -111,7 +111,7 @@ def test_load_csv_datetime():
         [
             create_item(
                 "created",
-                {"format": "datetime64[ns]"},
+                {"format": "datetime"},
             ),
         ]
     )
@@ -146,7 +146,7 @@ def test_load_csv_with_mapping():
         [
             create_item(
                 "logical_id",
-                {"format": "Int32"},
+                {"format": "int"},
             ),
         ]
     )
@@ -182,7 +182,7 @@ def test_load_csv_calls_df_to_logical():
         [
             create_item(
                 "id",
-                {"format": "Int32"},
+                {"format": "int"},
             ),
         ]
     )
@@ -210,7 +210,7 @@ def test_load_csv_does_not_skip_first_data_row():
         [
             create_item(
                 "id",
-                {"format": "Int32"},
+                {"format": "int"},
             ),
         ]
     )
@@ -245,7 +245,7 @@ def test_load_csv_from_file_path_returns_dataframe(tmp_path):
 
     metadata = create_metadata(
         [
-            create_item("id", {"format": "Int32"})
+            create_item("id", {"format": "int"})
         ]
     )
 
@@ -267,7 +267,7 @@ def test_load_csv_applies_constraint():
     metadata = create_metadata(
         [
             create_item("gender", {"format": "string"}),
-            create_item("id", {"format": "Int32"}),
+            create_item("id", {"format": "int"}),
         ]
     )
 
@@ -309,11 +309,11 @@ def test_load_csv_applies_effective_onward_use_constraint():
         [
             create_item(
                 "Onward use category 2",
-                {"format": "Int32"},
+                {"format": "int"},
             ),
             create_item(
                 "id",
-                {"format": "Int32"},
+                {"format": "int"},
             ),
         ]
     )
@@ -354,7 +354,7 @@ def test_load_csv_raises_when_constraint_column_missing():
         [
             create_item(
                 "id",
-                {"format": "Int32"},
+                {"format": "int"},
             ),
         ]
     )
