@@ -20,6 +20,12 @@ GET_TOTAL_WITHOUT_MEASURE = 'Deprecation warning: Calling get_total() without an
 
 
 class Extractor(ABC):
+    """
+    An Extractor is used to extract a dataset from a data source
+    according to a dataset specification and a configuration.
+    It leverages metadata and uses a mapping to link logical items
+    to physical items.
+    """
 
     def __init__(self,
                  configuration: Configuration,
@@ -38,6 +44,9 @@ class Extractor(ABC):
 
 
 class DataFrameSource(Extractor):
+    """
+    An extractor that uses a Pandas DataFrame as its data source.
+    """
 
     def __init__(self, dataframe: DataFrame):
         self.dataframe = dataframe
@@ -47,7 +56,11 @@ class DataFrameSource(Extractor):
 
 
 class DataExtractor:
-
+    """
+    A single interface used to extract a dataset from a data source using a dataset specification.
+    The actual Extractor can be either explicitly provided, or discovered based
+    on the configuration.
+    """
     def __init__(self,
                  configuration: Configuration,
                  dataset_specification: DatasetSpecification,
@@ -76,7 +89,11 @@ class DataExtractor:
         else:
             self.extractor: Extractor = extractor
 
-    def __load__(self):
+    def __extract__(self):
+        """
+        Extracts the dataset from the data source using an Extractor. This is
+        invoked as necessary and should not be called directly.
+        """
         self._data = self.extractor.extract()
 
     def _get_measure(self, measure: Measure | None = None):
@@ -90,15 +107,10 @@ class DataExtractor:
 
     def get_row_count(self):
         """
-        :return: the number of rows in the data
+        Returns the number of rows in the dataset.
         """
         df = self.get_data_frame()
         return len(df)
-
-    def _get_measure_total(self, measure: Measure):
-        df = self.get_data_frame()
-        self._total = df[measure.name].sum()
-        return self._total
 
     def get_total(self, measure: Measure | None = None):
         """
@@ -115,9 +127,14 @@ class DataExtractor:
         measure = self._get_measure(measure)
         if measure is None:
             return self.get_row_count()
-        return self._get_measure_total(measure)
+        df = self.get_data_frame()
+        self._total = df[measure.name].sum()
+        return self._total
 
     def validate_data(self, data, allow_nulls=True):
+        """
+        Validates the dataset using the metadata associated with each item.
+        """
         from mario.validation import DataFrameValidator
 
         validator = DataFrameValidator(
@@ -128,20 +145,23 @@ class DataExtractor:
         return validator.validate_data(allow_nulls)
 
     def get_data_frame(self) -> DataFrame:
+        """
+        Returns the dataset as a Pandas DataFrame
+        """
         if self._data is None:
-            self.__load__()
+            self.__extract__()
         if self._data is None:
             raise RuntimeError(
-                "Extractor returned no dataframe"
+                "Extractor returned no dataset"
             )
         return self._data
 
     def save_query(self, file_path: str, formatted: bool = False):
         """
-        Output the query used
-        :param file_path:
+        If the extractor uses a structured query language such as SQL,
+        save the query used for extraction to a file.
+        :param file_path: the path to save the query to
         :param formatted: whether to format parameters inline; defaults to False
-        :return:
         """
         from extract.query_builder import build_query, get_formatted_query
 
@@ -158,10 +178,15 @@ class DataExtractor:
             file.write(sql)
 
     def save_data_as_csv(self, file_path: str, **kwargs):
+        """
+        Saves the dataset as a CSV file
+        :param file_path: the path to save the dataset to
+        :param kwargs: additional arguments to pass to the CSV file
+        """
         options = CsvOptions(**kwargs)
 
         if self._data is None:
-            self.__load__()
+            self.__extract__()
 
         data = self._data.copy()
 
@@ -175,8 +200,13 @@ class DataExtractor:
         data.to_csv(file_path, index=False, compression=compression_options)
 
     def save_data_as_parquet(self, file_path: str, **kwargs):
+        """
+        Saves the dataset as a parquet file
+        :param file_path: the path to save the dataset to
+        :param kwargs: additional arguments to pass to the parquet file
+        """
         if self._data is None:
-            self.__load__()
+            self.__extract__()
 
         data = self._data.copy()
 
