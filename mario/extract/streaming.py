@@ -48,7 +48,7 @@ class StreamingDataExtractor(DataExtractor):
         if self._data is None:
             raise NotImplementedError("Dataframe is not available when using a streaming extractor")
         else:
-            return super().get_data_frame()
+            return self._data
 
     def get_connection(self):
         from sqlalchemy import create_engine
@@ -130,7 +130,7 @@ class StreamingDataExtractor(DataExtractor):
 
         writer.close()
 
-    def stream_sql_query_to_csv(self, file_path, query, connection, **kwargs) -> int:
+    def stream_sql_query_to_csv(self, file_path, query, connection, **kwargs):
         from extract.query_builder import get_formatted_query
         options = CsvOptions(**kwargs)
         if options.compress_using_gzip:
@@ -189,11 +189,16 @@ class PartitioningExtractor(StreamingDataExtractor):
         super().__init__(configuration, dataset_specification, metadata)
         self._data = None
         self.partition_column = partition_column
+        if partition_column is None:
+            raise ValueError("Partition column cannot be None")
 
-    def __get_partition_values__(self):
+    def __get_partition_values__(self) -> list:
         for constraint in self.dataset_specification.constraints:
             if constraint.item == self.partition_column:
+                if not constraint.allowed_values:
+                    raise ValueError("Partition value cannot be empty")
                 return constraint.allowed_values
+        raise ValueError(f"Partition column {self.partition_column} not found in constraints")
 
     def __build_query_using_partition__(self, partition_value):
         logger.info(f"Building query for partition {self.partition_column} with value {partition_value}")
@@ -221,7 +226,7 @@ class PartitioningExtractor(StreamingDataExtractor):
 
         return query
 
-    def __load_from_sql_using_partition__(self, partition_value):
+    def __extract_from_sql_using_partition__(self, partition_value):
         logger.info("Executing query")
         assert self.configuration.connection_string
         query = self.__build_query_using_partition__(partition_value=partition_value)
@@ -233,9 +238,9 @@ class PartitioningExtractor(StreamingDataExtractor):
             df = pd.read_sql(sql=query[0], con=engine.connect(), params=query[1])
             self._data = pd.concat([self._data, df], axis=0)
 
-    def __load_from_sql__(self):
+    def __extract_from_sql__(self):
         for value in self.__get_partition_values__():
-            self.__load_from_sql_using_partition__(partition_value=value)
+            self.__extract_from_sql_using_partition__(partition_value=value)
 
     def get_data_frame(self) -> pd.DataFrame:
         raise NotImplementedError()

@@ -10,7 +10,7 @@ from copy import deepcopy
 import requests
 
 from mario.api.aws import get_auth
-from mario.dataset_specification import DatasetSpecification, dataset_to_json
+from mario.dataset_specification import DatasetSpecification, dataset_specification_to_json
 from mario.metadata import Item, Metadata, metadata_from_json
 
 log = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ class MetadataAPI:
         if cache_key in self._metadata_cache:
             return self._metadata_cache[cache_key]
 
-        payload = dataset_to_json(dataset)
+        payload = dataset_specification_to_json(dataset)
 
         # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
         #   that handles measures as a list of strings

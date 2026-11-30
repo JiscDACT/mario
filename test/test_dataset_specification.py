@@ -1,7 +1,7 @@
 import os
 
 from mario.dataset_specification import dataset_from_json, DatasetSpecification, Constraint, get_year_starts, \
-    dataset_to_json, dataset_from_dict, Measure
+    dataset_specification_to_json, dataset_specification_from_dict, Measure
 
 
 def test_import_dataset():
@@ -141,7 +141,7 @@ def test_years_property_empty_when_not_specified():
 
 
 def test_dataset_from_dict_loads_constraint():
-    dataset = dataset_from_dict(
+    dataset = dataset_specification_from_dict(
         {
             "dimensions": [],
             "measures": [],
@@ -160,7 +160,7 @@ def test_dataset_from_dict_loads_constraint():
 
 
 def test_dataset_from_dict_loads_measure_attributes():
-    dataset = dataset_from_dict(
+    dataset = dataset_specification_from_dict(
         {
             "measures": [
                 {
@@ -200,7 +200,7 @@ def test_dataset_to_json_uses_explicit_constraints_by_default():
         2,
     )
 
-    result = dataset_to_json(dataset)
+    result = dataset_specification_to_json(dataset)
 
     assert len(result["constraints"]) == 1
     assert result["constraints"][0]["item"] == "Gender"
@@ -214,7 +214,7 @@ def test_dataset_to_json_can_use_effective_constraints():
         2,
     )
 
-    result = dataset_to_json(
+    result = dataset_specification_to_json(
         dataset,
         use_effective_constraints=True,
     )
@@ -272,9 +272,9 @@ def test_dataset_roundtrip():
         "onward_use": 2,
     }
 
-    dataset = dataset_from_dict(source)
+    dataset = dataset_specification_from_dict(source)
 
-    result = dataset_to_json(dataset)
+    result = dataset_specification_to_json(dataset)
 
     assert result["constraints"] == source["constraints"]
     assert result["onward_use"] == 2

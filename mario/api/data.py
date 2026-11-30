@@ -13,7 +13,7 @@ from mario.api.aws import get_auth
 from mario.api.metadata import MetadataAPI
 from mario.dataset_specification import (
     DatasetSpecification,
-    dataset_to_json,
+    dataset_specification_to_json,
 )
 from mario.mapping import FieldMapping
 
@@ -48,7 +48,7 @@ class DataAPI:
         # an API, we need to use the effective constraints which maps implied
         # constraints into actual constraint objects, as we do not rely
         # on the API implementation to map these.
-        payload = dataset_to_json(dataset, use_effective_constraints=True)
+        payload = dataset_specification_to_json(dataset, use_effective_constraints=True)
         # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
         #   that handles measures as a list of strings
         payload['measures'] = [m['name'] for m in payload['measures']]

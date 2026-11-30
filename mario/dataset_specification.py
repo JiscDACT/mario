@@ -6,12 +6,22 @@ VALID_AGGREGATIONS = ["sum", "avg", "min", "max", "count", "median"]
 
 
 class Constraint:
+    """
+    A restriction placed on the values of a dimension within a
+    dataset specification.
+
+    Constraints define which subset of data should be included
+    in an extract.
+    """
     def __init__(self, item: str | None = None, allowed_values: list | None  = None):
         self.item = item
         self.allowed_values = allowed_values
 
 
 class Measure:
+    """
+    An item that is aggregated, calculated, or analysed.
+    """
     def __init__(self,
                  name: str,
                  round_to = None,
@@ -30,8 +40,11 @@ class Measure:
 
 class DatasetSpecification(MarioBase):
     """
-    Base class/interface for dataset specifications. Use an implementation specific to the
-    format of specification used.
+    Describes a dataset used in analytics, including its dimensions,
+    measures, constraints, and associated properties.
+
+    Dataset specifications are used to define the data that should
+    be extracted from a data source.
     """
     ONWARD_USE = 'onward_use'
     YEARS = 'years'
@@ -99,10 +112,22 @@ class DatasetSpecification(MarioBase):
 
     @property
     def constraints(self) -> list[Constraint]:
+        """
+        Returns the constraints explicitly defined with this dataset specification.
+        :return:
+        """
         return self._constraints
 
     @property
     def effective_constraints(self) -> list[Constraint]:
+        """
+        Returns a list of constraints that should be used when extracting
+        a dataset for this dataset specification.
+        This includes both the constraints that are explicitly
+        defined by constraints in the dataset specification, and the
+        constraints that are implied by properties in the dataset specification.
+        :return:
+        """
         constraints = list(self._constraints)
 
         onward_use = self.get_property(self.ONWARD_USE)
@@ -131,9 +156,20 @@ class DatasetSpecification(MarioBase):
 
     @property
     def items(self):
+        """
+        Returns all items in the dataset specification.
+        Items comprise both dimensions and measures.
+        """
         return self.dimensions + self.measures
 
     def get_item_names(self, include_constraints: bool = False):
+        """
+        Returns the names of all items in the dataset specification.
+
+        Items include dimensions and measures. When
+        include_constraints=True, items referenced by effective
+        constraints are also included.
+        """
         items = set()
         items.update(self.dimensions)
         items.update(m.name for m in self.measures)
@@ -198,7 +234,7 @@ class DatasetSpecification(MarioBase):
 def dataset_from_json(file_path: str) -> DatasetSpecification:
     with open(file_path, mode='r', encoding='utf-8') as source_file:
         spec = json.load(source_file)
-    return dataset_from_dict(spec)
+    return dataset_specification_from_dict(spec)
 
 
 def get_year_starts(years):
@@ -213,7 +249,7 @@ def get_year_starts(years):
     return year_starts
 
 
-def dataset_from_dict(d: dict) -> DatasetSpecification:
+def dataset_specification_from_dict(d: dict) -> DatasetSpecification:
     """
     A DatasetSpecification from the "dataset" section of a config.json, as a dict.
     Used for config.json itself and, in bypass mode, for the dataset the app names
@@ -248,14 +284,14 @@ def dataset_from_dict(d: dict) -> DatasetSpecification:
     return dataset_specification
 
 
-def dataset_to_json(dataset: DatasetSpecification, use_effective_constraints: bool = False) -> dict:
+def dataset_specification_to_json(dataset_specification: DatasetSpecification, use_effective_constraints: bool = False) -> dict:
     if use_effective_constraints:
-        _constraints = dataset.effective_constraints
+        _constraints = dataset_specification.effective_constraints
     else:
-        _constraints = dataset.constraints
+        _constraints = dataset_specification.constraints
     json_representation = {
-        "name": dataset.name,
-        "dimensions": dataset.dimensions,
+        "name": dataset_specification.name,
+        "dimensions": dataset_specification.dimensions,
         "measures": [
             {
                 "name": measure.name,
@@ -265,7 +301,7 @@ def dataset_to_json(dataset: DatasetSpecification, use_effective_constraints: bo
                 "formula": measure.formula if measure.formula else None,
                 "label": measure.label if measure.label else None,
             }
-            for measure in dataset.measures
+            for measure in dataset_specification.measures
         ],
         "constraints": [
             {
@@ -278,8 +314,8 @@ def dataset_to_json(dataset: DatasetSpecification, use_effective_constraints: bo
             for constraint in _constraints
         ]
     }
-    for prop in dataset.properties:
+    for prop in dataset_specification.properties:
         if prop not in ['name', 'measures', 'dimensions', 'constraints']:
-            json_representation[prop] = dataset.get_property(prop)
+            json_representation[prop] = dataset_specification.get_property(prop)
 
     return json_representation

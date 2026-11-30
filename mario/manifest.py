@@ -5,7 +5,7 @@ from dataset_specification import (
     Constraint,
     DatasetSpecification,
     Measure,
-    dataset_from_dict,
+    dataset_specification_from_dict,
     dataset_from_json,
 )
 
@@ -63,7 +63,7 @@ def manifest_from_json(file_path: str) -> Manifest:
     return manifest
 
 def manifest_from_dict(d: dict) -> Manifest:
-    dataset: DatasetSpecification = dataset_from_dict(d)
+    dataset: DatasetSpecification = dataset_specification_from_dict(d)
     manifest = Manifest()
     manifest.constraints = dataset.constraints
     manifest.dimensions = dataset.dimensions

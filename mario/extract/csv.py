@@ -196,7 +196,7 @@ def load_csv_with_types(
 
 def load_csv(filepath_or_buffer,
              dataset_specification: DatasetSpecification,
-             metadata: Metadata,
+             metadata: Metadata | None = None,
              mapping: FieldMapping | None = None):
     """
     Loads a CSV file into a Pandas DataFrame, with type enforcement,
@@ -209,13 +209,14 @@ def load_csv(filepath_or_buffer,
     """
     # Read columns and types from metadata
     column_types = {}
-    for item in dataset_specification.items:
-        meta = metadata.get_metadata(item)
-        if meta:
-            name = meta.name
-            if mapping:
-                name = mapping.map_item(name)
-            column_types[name] = meta.get_property('format')
+    if metadata is not None:
+        for item in dataset_specification.items:
+            meta = metadata.get_metadata(item)
+            if meta:
+                name = meta.name
+                if mapping:
+                    name = mapping.map_item(name)
+                column_types[name] = meta.get_property('format')
 
     df = load_csv_with_types(
         filepath_or_buffer,
