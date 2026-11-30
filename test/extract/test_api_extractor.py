@@ -1,11 +1,11 @@
 import os
 
 import pytest
-from dataset_specification import dataset_from_json
+from dataset_specification import dataset_specification_from_json
 from extract.configuration import Configuration
 from extract.data_extractor import DataExtractor
 
-DATASET = dataset_from_json(os.path.join('test', 'fixtures', 'dataset_api.json'))
+DATASET = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset_api.json'))
 
 
 def test_api_extractor():

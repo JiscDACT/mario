@@ -86,6 +86,26 @@ def test_manifest_accepts_valid_format():
     assert manifest.errors == []
 
 
+def test_manifest_replaces_deprecated_attributes():
+    manifest = manifest_from_dict(
+        {
+            "requested_by": "Scott",
+            "datasource": "Student Record",
+            "scope": "Student",
+            "context": "Reporting",
+            "dimensions": ["Age"],
+            "measures": [{"name": "Count"}],
+            "format": "Parquet - Labelled",
+            "onwardsUseCategory": 1
+        }
+    )
+
+    manifest.validate()
+
+    assert manifest.errors == []
+    assert 'OnwardsUseCategory' not in manifest.properties
+    assert 'onward_use_category' not in manifest.properties
+
 class DummyMetadataItem:
     def __init__(self, domain=None, years=None):
         self._domain = domain

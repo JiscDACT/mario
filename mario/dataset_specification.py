@@ -46,7 +46,7 @@ class DatasetSpecification(MarioBase):
     Dataset specifications are used to define the data that should
     be extracted from a data source.
     """
-    ONWARD_USE = 'onward_use'
+    ONWARD_USE_CATEGORY = 'onward_use_category'
     YEARS = 'years'
 
     def __init__(self):
@@ -130,7 +130,7 @@ class DatasetSpecification(MarioBase):
         """
         constraints = list(self._constraints)
 
-        onward_use = self.get_property(self.ONWARD_USE)
+        onward_use = self.get_property(self.ONWARD_USE_CATEGORY)
 
         if onward_use is not None:
             constraints.append(
@@ -231,7 +231,7 @@ class DatasetSpecification(MarioBase):
                 self.errors.append(f"Constraint at index {idx!s} has no allowedValues")
 
 
-def dataset_from_json(file_path: str) -> DatasetSpecification:
+def dataset_specification_from_json(file_path: str) -> DatasetSpecification:
     with open(file_path, mode='r', encoding='utf-8') as source_file:
         spec = json.load(source_file)
     return dataset_specification_from_dict(spec)

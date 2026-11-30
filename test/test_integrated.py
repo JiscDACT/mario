@@ -4,7 +4,7 @@ import pytest
 from extract.data_extractor import Configuration, DataExtractor
 from extract.query_builder import SubsetQueryBuilder
 
-from mario.dataset_specification import Constraint, dataset_from_json
+from mario.dataset_specification import Constraint, dataset_specification_from_json
 from mario.metadata import metadata_from_json
 
 
@@ -14,7 +14,7 @@ def test_sql_extraction():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Set up local test database, drivers and connection string to run this
-    dataset = dataset_from_json(os.path.join('test', 'test/fixtures/dataset.json'))
+    dataset = dataset_specification_from_json(os.path.join('test', 'test/fixtures/dataset.json'))
     metadata = metadata_from_json(os.path.join('test', 'test/fixtures/metadata.json'))
     # Add constraints so we test parameter generation
     constraint = Constraint()

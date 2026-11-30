@@ -6,7 +6,7 @@ from dataset_specification import (
     DatasetSpecification,
     Measure,
     dataset_specification_from_dict,
-    dataset_from_json,
+    dataset_specification_from_json,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,6 @@ class Manifest(DatasetSpecification):
             'years': Attribute(str),
             'collection': Attribute(str),
             'population': Attribute(str),
-            'onward_use': Attribute(int),
             # Manifest attributes
             "requested_by": Attribute(str, required=True),
             'prepared_by': Attribute(str),
@@ -45,7 +44,8 @@ class Manifest(DatasetSpecification):
                                                      "Parquet - Unlabelled"],
                                 default_value='CSV - Labelled'
                                 ),
-            'onwardsUseCategory': Attribute(int),
+            'onward_use_category': Attribute(int, allowed_values=[1, 2, 3]),
+            'onwardsUseCategory': Attribute(int, allowed_values=[1, 2, 3], deprecated=True, replace='onward_use_category'),
             'jobCompleted': Attribute(str),
             'field_name_attribute': Attribute(str),
             'access_until': Attribute(str),
@@ -53,13 +53,12 @@ class Manifest(DatasetSpecification):
         }
 
 def manifest_from_json(file_path: str) -> Manifest:
-    dataset: DatasetSpecification = dataset_from_json(file_path)
+    dataset: DatasetSpecification = dataset_specification_from_json(file_path)
     manifest = Manifest()
     manifest.constraints = dataset.constraints
     manifest.dimensions = dataset.dimensions
     manifest.measures = dataset.measures
     manifest._properties = dataset.properties
-    print(manifest.constraints)
     return manifest
 
 def manifest_from_dict(d: dict) -> Manifest:
@@ -70,7 +69,6 @@ def manifest_from_dict(d: dict) -> Manifest:
     manifest.measures = dataset.measures
     manifest._properties = dataset.properties
     return manifest
-
 
 
 class ManifestValidator:

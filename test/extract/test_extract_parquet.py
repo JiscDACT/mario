@@ -118,7 +118,7 @@ def test_parquet_extractor_applies_effective_constraints(
         Measure("Student Count")
     ]
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 

@@ -4,11 +4,11 @@ import os
 import pytest
 from extract.data_extractor import Configuration, DataExtractor
 
-from mario.dataset_specification import Measure, dataset_from_json
+from mario.dataset_specification import Measure, dataset_specification_from_json
 from mario.metadata import Item, metadata_from_json
 from mario.validation import DataFrameValidator, SqlValidator
 
-DATASET = dataset_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
+DATASET = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
 METADATA = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
 ORDERS_PATH = os.path.join('test', 'fixtures', 'orders.csv')
 ORDERS_WITH_NULLS_PATH = os.path.join('test', 'fixtures', 'orders_with_nulls.csv')

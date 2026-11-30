@@ -1,16 +1,26 @@
 from typing import get_args, get_origin
+import logging
 
+logger = logging.getLogger(__name__)
 
 class Attribute:
     """
     used to define attribute specifications
     """
 
-    def __init__(self, type, required=False, default_value=None, allowed_values=None):
+    def __init__(self,
+                 type, required=False,
+                 default_value=None,
+                 allowed_values=None,
+                 deprecated=False,
+                 replace: str | None = None,
+                 ):
         self.type = type
         self.default_value = default_value
         self.allowed_values = allowed_values
         self.required = required
+        self.deprecated = deprecated
+        self.replace: str | None = replace
 
 
 class MarioBase:
@@ -39,6 +49,11 @@ class MarioBase:
         for validator in self.validation:
             validator()
 
+    def check_deprecated(self):
+        for property_name, attr in self.attributes.items():
+            if attr.deprecated:
+                self.warnings.append(f"Property '{property_name}' is deprecated")
+
     def check_unknown_properties(self):
         for property_name in self._properties:
             if property_name not in self.attributes:
@@ -57,7 +72,7 @@ class MarioBase:
 
     def check_allowed_values(self):
         for property_name, attr in self.attributes.items():
-            if attr.allowed_values:
+            if property_name in self.properties and attr.allowed_values:
                 value = self.get_property(property_name)
                 if value not in attr.allowed_values:
                     self.errors.append(f"Invalid value '{value}' for property '{property_name}'")
@@ -105,4 +120,10 @@ class MarioBase:
     def add_properties(self, source, exclude: list[str] | None = None):
         for prop in source:
             if exclude is None or prop not in exclude:
-                self.set_property(prop, source[prop])
+                # Rename deprecated properties
+                if prop in self.attributes and self.attributes[prop] and self.attributes[prop].replace:
+                    replace = self.attributes[prop].replace
+                    logger.info(f"Replacing property '{prop}' with '{replace}'")
+                    self.set_property(replace, source[prop])
+                else:
+                    self.set_property(prop, source[prop])

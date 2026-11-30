@@ -321,7 +321,7 @@ def test_load_csv_applies_effective_onward_use_constraint():
     dataset = DatasetSpecification()
     dataset.dimensions = ["id"]
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 

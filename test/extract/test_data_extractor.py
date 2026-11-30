@@ -9,12 +9,12 @@ from extract.data_extractor import Configuration, DataExtractor, DataFrameSource
 from extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
 from extract.streaming import PartitioningExtractor, StreamingDataExtractor
 
-from mario.dataset_specification import Constraint, Measure, dataset_from_json
+from mario.dataset_specification import Constraint, Measure, dataset_specification_from_json
 from mario.metadata import metadata_from_json
 
 logger = logging.getLogger(__name__)
 
-DATASET = dataset_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
+DATASET = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
 METADATA = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
 ORDERS_PATH = os.path.join('test', 'fixtures', '../fixtures/orders.csv')
 

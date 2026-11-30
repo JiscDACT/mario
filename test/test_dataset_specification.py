@@ -1,12 +1,12 @@
 import os
 
-from mario.dataset_specification import dataset_from_json, DatasetSpecification, Constraint, get_year_starts, \
+from mario.dataset_specification import dataset_specification_from_json, DatasetSpecification, Constraint, get_year_starts, \
     dataset_specification_to_json, dataset_specification_from_dict, Measure
 
 
 def test_import_dataset():
     specification_file = os.path.join('test', 'fixtures', 'dataset.json')
-    specification = dataset_from_json(file_path=specification_file)
+    specification = dataset_specification_from_json(file_path=specification_file)
 
     assert specification.get_property('collection') == 'superstore'
     assert len(specification.measures) == 4
@@ -34,7 +34,7 @@ def test_effective_constraints_adds_onward_use_constraint():
     dataset = DatasetSpecification()
 
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
@@ -56,7 +56,7 @@ def test_effective_constraints_keeps_explicit_constraints():
     ]
 
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
@@ -112,7 +112,7 @@ def test_get_item_names_includes_effective_constraints():
     dataset.dimensions = ["Age"]
 
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
@@ -196,7 +196,7 @@ def test_dataset_to_json_uses_explicit_constraints_by_default():
     ]
 
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
@@ -210,7 +210,7 @@ def test_dataset_to_json_can_use_effective_constraints():
     dataset = DatasetSpecification()
 
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
@@ -244,7 +244,7 @@ def test_effective_constraints_does_not_modify_constraints():
     ]
 
     dataset.set_property(
-        DatasetSpecification.ONWARD_USE,
+        DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 

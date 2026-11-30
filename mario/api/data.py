@@ -54,7 +54,7 @@ class DataAPI:
         payload['measures'] = [m['name'] for m in payload['measures']]
         # TODO as of Nov 2026, the Data API doesn't know to handle onward_use
         #  ... and the metadata seems to be wrong
-        payload.pop(DatasetSpecification.ONWARD_USE, None)
+        payload.pop(DatasetSpecification.ONWARD_USE_CATEGORY, None)
 
         url = f"{self.BASE_URL}/v1/data/query"
 
