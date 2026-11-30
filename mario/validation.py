@@ -7,9 +7,7 @@ from metadata import Item
 
 from mario.data_types import (
     LogicalDataType,
-    get_type_definition,
-    infer_logical_type,
-    infer_sql_type,
+    DataTypeHandler,
 )
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.metadata import Metadata
@@ -27,11 +25,17 @@ class Validator:
     def __init__(self,
                  dataset_specification: DatasetSpecification,
                  metadata: Metadata | None = None,
+                 mapping: FieldMapping | None = None,
                  ):
         self.dataset_specification = dataset_specification
         self.metadata = metadata
         self.errors = []
         self.warnings = []
+        self.data_type_handler = DataTypeHandler(
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping,
+        )
 
     def __get_column_name__(self, item: Item):
         """ Returns the column name for a metadata item"""
@@ -127,13 +131,8 @@ class Validator:
 
     def check_data_type(self, item: Item):
         """ Checks whether the item has the correct data type """
-        expected_type = get_type_definition(
-            item
-        ).data_type
-
-        actual_type = self.__get_column_data_type__(
-            item
-        )
+        expected_type = self.data_type_handler.get_type_definition(item).data_type
+        actual_type = self.__get_column_data_type__(item)
 
         if actual_type == expected_type:
             return True
@@ -252,7 +251,7 @@ class DataFrameValidator(Validator):
         self.data = data
 
     def __get_column_data_type__(self, item: Item):
-        return infer_logical_type(str(self.data[item.name].dtype).lower())
+        return LogicalDataType.infer_logical_type(str(self.data[item.name].dtype).lower())
 
     def __get_column_values__(self, item: Item):
         import pandas as pd
@@ -332,7 +331,7 @@ class SqlValidator(Validator):
         df = pd.read_sql(sql, self.connection)
         dtype = df.at[0, 'dt']
         try:
-            return infer_sql_type(dtype)
+            return LogicalDataType.infer_sql_type(dtype)
         except ValueError:
             logger.warning(
                 "Unknown SQL type '%s'",

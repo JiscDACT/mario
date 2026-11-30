@@ -1,32 +1,11 @@
 import pandas as pd
-from data_types import LogicalDataType, TypeDefinition
 from extract.csv import (
     load_csv_with_types,
 )
+from helpers import create_item
 
-from mario.metadata import Item, Metadata
-
-# ============================================================================
-# Test helpers
-# ============================================================================
-
-def create_item(name, properties=None):
-    item = Item()
-    item.name = name
-
-    for key, value in (properties or {}).items():
-        item.set_property(key, value)
-
-    return item
-
-
-def create_metadata(items):
-    metadata = Metadata()
-
-    for item in items:
-        metadata.add_item(item)
-
-    return metadata
+from mario.metadata import Metadata
+from test_data_types import create_type_handler
 
 
 # ============================================================================
@@ -35,18 +14,20 @@ def create_metadata(items):
 
 def test_load_csv_with_types_enforces_schema(tmp_path):
     csv_file = tmp_path / "test.csv"
+    metadata = Metadata()
+    metadata.add_item(create_item("id", {"format": "int"}))
+    metadata.add_item(create_item("name", {"format": "str"}))
+    metadata.add_item(create_item("active", {"format": "boolean"}))
+    metadata.add_item(create_item("date", {"format": "date"}))
+    data_type_handler = create_type_handler(metadata.items)
+
 
     csv_file.write_text(
         "id,name,active,date\n1,Alice,true,2024-01-01\nbad,Bob,false,invalid"
     )
     result = load_csv_with_types(
         str(csv_file),
-        {
-            "id": TypeDefinition(LogicalDataType.INT),
-            "name": TypeDefinition(LogicalDataType.STRING),
-            "active": TypeDefinition(LogicalDataType.BOOLEAN),
-            "date": TypeDefinition(LogicalDataType.DATETIME),
-        },
+        data_type_handler,
     )
 
     assert str(result["id"].dtype) == "Int32"
@@ -65,13 +46,14 @@ def test_load_csv_with_types_filters_missing_columns(tmp_path):
         "id,name\n1,Alice"
     )
 
+    metadata = Metadata()
+    metadata.add_item(create_item("id", {"format": "int"}))
+    metadata.add_item(create_item("name", {"format": "str"}))
+    metadata.add_item(create_item("missing", {"format": "decimal"}))
+    data_type_handler = create_type_handler(metadata.items)
     result = load_csv_with_types(
         str(csv_file),
-        {
-            "id": TypeDefinition(LogicalDataType.INT),
-            "name": TypeDefinition(LogicalDataType.STRING),
-            "missing": TypeDefinition(LogicalDataType.DECIMAL),
-        },
+        data_type_handler,
     )
 
     assert list(result.columns) == ["id", "name"]
@@ -84,11 +66,12 @@ def test_load_csv_with_types_boolean_conversion(tmp_path):
         "flag\ntrue\nfalse\n1\n0\nbad"
     )
 
+    metadata = Metadata()
+    metadata.add_item(create_item("flag", {"format": "boolean"}))
+    data_type_handler = create_type_handler(metadata.items)
     result = load_csv_with_types(
         str(csv_file),
-        {
-            "flag": TypeDefinition(LogicalDataType.BOOLEAN),
-        },
+        data_type_handler,
     )
 
     assert str(result["flag"].dtype) == "boolean"

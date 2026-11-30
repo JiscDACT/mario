@@ -1,0 +1,38 @@
+# ============================================================================
+# Test helpers
+# ============================================================================
+from data_types import DataTypeHandler
+from dataset_specification import DatasetSpecification
+from metadata import Item, Metadata
+
+
+def create_type_handler(items:list[Item]):
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = [item.name for item in items]
+    metadata = Metadata()
+    for item in items:
+        metadata.add_item(item)
+    data_type_handler = DataTypeHandler(
+        metadata=metadata,
+        dataset_specification=dataset_specification,
+    )
+    return data_type_handler
+
+
+def create_item(name, properties=None):
+    item = Item()
+    item.name = name
+
+    for key, value in (properties or {}).items():
+        item.set_property(key, value)
+
+    return item
+
+
+def create_metadata(items):
+    metadata = Metadata()
+
+    for item in items:
+        metadata.add_item(item)
+
+    return metadata

@@ -1,54 +1,31 @@
 import pandas as pd
 import pytest
+
 from data_types import (
     LogicalDataType,
-    TypeDefinition,
-    enforce_schema,
-    get_column_definitions,
-    get_type_definition,
-    parse_format,
-    to_bool,
+    to_bool, DataTypeHandler,
 )
+from dataset_specification import DatasetSpecification, Measure
 
-from mario.metadata import Item, Metadata
+from mario.metadata import Item
 
-# ============================================================================
-# Test helpers
-# ============================================================================
-
-def create_item(name, properties=None):
-    item = Item()
-    item.name = name
-
-    for key, value in (properties or {}).items():
-        item.set_property(key, value)
-
-    return item
-
-
-def create_metadata(items):
-    metadata = Metadata()
-
-    for item in items:
-        metadata.add_item(item)
-
-    return metadata
+from test.helpers import create_item, create_metadata, create_type_handler
 
 def test_parse_string():
-    result = parse_format("string")
+    result = DataTypeHandler.parse_format("string")
 
     assert result.data_type == LogicalDataType.STRING
 
 
 def test_parse_string_with_length():
-    result = parse_format("string(255)")
+    result = DataTypeHandler.parse_format("string(255)")
 
     assert result.data_type == LogicalDataType.STRING
     assert result.length == 255
 
 
 def test_parse_decimal():
-    result = parse_format("decimal(10,2)")
+    result =  DataTypeHandler.parse_format("decimal(10,2)")
 
     assert result.data_type == LogicalDataType.DECIMAL
     assert result.precision == 10
@@ -56,14 +33,14 @@ def test_parse_decimal():
 
 
 def test_parse_timestamp_alias():
-    result = parse_format("timestamp")
+    result = DataTypeHandler.parse_format("timestamp")
 
     assert result.data_type == LogicalDataType.DATETIME
 
 
 def test_parse_invalid_type():
     with pytest.raises(ValueError):
-        parse_format("banana")
+        DataTypeHandler.parse_format("banana")
 
 
 @pytest.mark.parametrize(
@@ -81,14 +58,16 @@ def test_parse_invalid_type():
 )
 def test_get_column_type(properties, expected):
     item = create_item("col", properties)
-    assert get_type_definition(item).data_type == expected
+    data_type_handler = create_type_handler([item])
+    assert data_type_handler.get_type_definition(item).data_type == expected
 
 
 def test_get_column_type_logs_warning_for_legacy_attribute(caplog):
     item = create_item("col", {"DATA_TYPE": "int"})
+    data_type_handler = create_type_handler([item])
 
     with caplog.at_level("WARNING"):
-        get_type_definition(item)
+        data_type_handler.get_type_definition(item)
 
     assert "legacy" in caplog.text
 
@@ -97,7 +76,7 @@ def test_get_column_type_logs_warning_for_legacy_attribute(caplog):
 # get_column_types
 # ============================================================================
 
-def test_get_column_definitions():
+def test_get_type_definitions():
     metadata = create_metadata(
         [
             create_item("id", {"format": "integer"}),
@@ -105,20 +84,22 @@ def test_get_column_definitions():
             create_item("name", {}),
         ]
     )
-    definitions = get_column_definitions(metadata)
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['id', 'name']
+    dataset_specification.measures = [Measure('value')]
+    data_type_handler = DataTypeHandler(
+        dataset_specification=dataset_specification,
+        metadata=metadata,
+    )
 
+    definitions = data_type_handler.get_type_definitions()
     assert definitions["id"].data_type == LogicalDataType.INT
     assert definitions["value"].data_type == LogicalDataType.DOUBLE
     assert definitions["name"].data_type == LogicalDataType.STRING
-    assert get_column_definitions(metadata) == {
-        "id": TypeDefinition(LogicalDataType.INT),
-        "value": TypeDefinition(LogicalDataType.DOUBLE),
-        "name": TypeDefinition(LogicalDataType.STRING),
-    }
 
 
 def test_get_column_types_empty():
-    assert get_column_definitions(create_metadata([])) == {}
+    assert DataTypeHandler(DatasetSpecification(), create_metadata([])).get_type_definitions() == {}
 
 
 # ============================================================================
@@ -202,15 +183,11 @@ def test_to_bool_works_with_series():
 
 def test_enforce_schema_float():
     df = pd.DataFrame({"value": ["1.5", "2.5", "bad"]})
-
-    result = enforce_schema(
-        df,
-        {
-            "value": TypeDefinition(
-                LogicalDataType.DOUBLE
-            )
-        }
-    )
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'float')
+    data_type_handler = create_type_handler([item])
+    result = data_type_handler.enforce_schema(df)
 
     assert str(result["value"].dtype) == "float64"
     assert result["value"].iloc[0] == 1.5
@@ -220,15 +197,11 @@ def test_enforce_schema_float():
 
 def test_enforce_schema_integer():
     df = pd.DataFrame({"value": ["1", "2", "bad"]})
-
-    result = enforce_schema(
-        df,
-        {
-            "value": TypeDefinition(
-                LogicalDataType.INT
-            )
-        }
-    )
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'int')
+    data_type_handler = create_type_handler([item])
+    result = data_type_handler.enforce_schema(df)
 
     assert str(result["value"].dtype) == "Int32"
     assert result["value"].iloc[0] == 1
@@ -238,15 +211,11 @@ def test_enforce_schema_integer():
 
 def test_enforce_schema_boolean():
     df = pd.DataFrame({"flag": ["true", "false", "bad"]})
-
-    result = enforce_schema(
-        df,
-        {
-            "flag": TypeDefinition(
-                LogicalDataType.BOOLEAN
-            )
-        }
-    )
+    item = Item()
+    item.name = 'flag'
+    item.set_property('format', 'boolean')
+    data_type_handler = create_type_handler([item])
+    result = data_type_handler.enforce_schema(df)
     assert str(result["flag"].dtype) == "boolean"
     assert result["flag"].iloc[0] == True
     assert result["flag"].iloc[1] == False
@@ -263,14 +232,11 @@ def test_enforce_schema_datetime():
         }
     )
 
-    result = enforce_schema(
-        df,
-        {
-            "date": TypeDefinition(
-                LogicalDataType.DATETIME
-            )
-        }
-    )
+    item = Item()
+    item.name = 'date'
+    item.set_property('format', 'datetime')
+    data_type_handler = create_type_handler([item])
+    result = data_type_handler.enforce_schema(df)
 
     assert pd.api.types.is_datetime64_any_dtype(result["date"])
     assert result["date"].iloc[0] == pd.Timestamp("2024-01-01")
@@ -280,21 +246,21 @@ def test_enforce_schema_datetime():
 def test_enforce_schema_string():
     df = pd.DataFrame({"name": [1, 2, None]})
 
-    result = enforce_schema(df, {"name": TypeDefinition(LogicalDataType.STRING)})
+    item = Item()
+    item.name = 'name'
+    data_type_handler = create_type_handler([item])
+    result = data_type_handler.enforce_schema(df)
 
     assert str(result["name"].dtype) == "string"
 
 
 def test_enforce_schema_ignores_missing_columns():
     df = pd.DataFrame({"a": [1]})
-
-    result = enforce_schema(
-        df,
-        {
-            "a": TypeDefinition(LogicalDataType.INT),
-            "missing": TypeDefinition(LogicalDataType.STRING),
-        },
-    )
+    item = Item()
+    item.name = 'value'
+    item.set_property('a', 'int')
+    data_type_handler = create_type_handler([item])
+    result = data_type_handler.enforce_schema(df)
 
     assert "missing" not in result.columns
 

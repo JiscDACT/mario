@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 import pandas as pd
+
+from dataset_specification import DatasetSpecification
+from mapping import FieldMapping
 from metadata import Item, Metadata
 
 logger = logging.getLogger(__name__)
@@ -28,6 +31,48 @@ class LogicalDataType(Enum):
     def sql_type(self) -> str:
         return SQL_TYPES[self]
 
+    @staticmethod
+    def infer_logical_type(dtype: str) -> LogicalDataType:
+        dtype = str(dtype).lower()
+
+        if dtype in {"string", "category", "object"}:
+            return LogicalDataType.STRING
+
+        if dtype == "int32":
+            return LogicalDataType.INT
+
+        if dtype == "int64":
+            return LogicalDataType.BIGINT
+
+        if dtype in {"float64", "double[pyarrow]"}:
+            return LogicalDataType.DOUBLE
+
+        if dtype == "boolean":
+            return LogicalDataType.BOOLEAN
+
+        if dtype.startswith("datetime64"):
+            return LogicalDataType.DATETIME
+
+        raise ValueError(f"Could not infer type from {dtype}")
+
+    @staticmethod
+    def infer_sql_type(dtype: str) -> LogicalDataType:
+        dtype = str(dtype).lower()
+
+        if dtype in ['tinyint', 'int']:
+            return LogicalDataType.INT
+        if dtype == "bigint":
+            return LogicalDataType.BIGINT
+        if dtype in ['char', 'varchar', 'nvarchar', 'varbinary', 'text']:
+            return LogicalDataType.STRING
+        if dtype in ['real', 'decimal', 'double precision']:
+            return LogicalDataType.DOUBLE
+        if dtype in ['date']:
+            return LogicalDataType.DATE
+        if dtype in ['datetime']:
+            return LogicalDataType.DATETIME
+
+        raise ValueError(f"Could not infer type from {dtype}")
 
 
 @dataclass(frozen=True)
@@ -44,6 +89,7 @@ class TypeDefinition:
     @property
     def sql_type(self) -> str:
         return self.data_type.sql_type
+
 
 FORMAT_TYPES = {
     "string": LogicalDataType.STRING,
@@ -92,106 +138,174 @@ INTEGER_TYPES = {
 }
 
 
-def parse_format(format_string: str) -> TypeDefinition:
-    format_string = format_string.strip().lower()
+class DataTypeHandler:
 
-    match = re.fullmatch(
-        r"([a-z]+)(?:\((.*?)\))?",
-        format_string,
-    )
+    def __init__(self,
+                dataset_specification: DatasetSpecification,
+        metadata:Metadata | None = None,
+        mapping: FieldMapping | None = None):
 
-    if not match:
-        raise ValueError(
-            f"Invalid format '{format_string}'"
-        )
+        self.dataset_specification = dataset_specification
+        self.metadata = metadata
+        self.mapping = mapping
+        self.column_definitions = None
 
-    data_type_name, parameters = match.groups()
+    def enforce_schema(
+            self,
+            df: pd.DataFrame,
+    ) -> pd.DataFrame:
+        if self.column_definitions is None:
+            self.get_type_definitions()
+        column_types = self.column_definitions
+        for col, type_definition in column_types.items():
+            if col not in df.columns:
+                continue
 
-    if data_type_name not in FORMAT_TYPES:
-        raise ValueError(
-            f"Unsupported format '{format_string}'"
-        )
+            if type_definition.data_type in (
+                    LogicalDataType.DOUBLE,
+                    LogicalDataType.DECIMAL,
+            ):
+                df[col] = (
+                    pd.to_numeric(
+                        df[col],
+                        errors="coerce",
+                    )
+                    .astype("float64")
+                )
 
-    data_type = FORMAT_TYPES[data_type_name]
+            elif type_definition.data_type in INTEGER_TYPES:
+                df[col] = (
+                    pd.to_numeric(
+                        df[col],
+                        errors="coerce",
+                    )
+                    .astype(type_definition.pandas_type)
+                )
 
-    if parameters is None:
-        return TypeDefinition(data_type)
+            elif type_definition.data_type == LogicalDataType.BOOLEAN:
+                df[col] = (
+                    df[col]
+                    .map(to_bool)
+                    .astype("boolean")
+                )
 
-    if data_type in (
-            LogicalDataType.STRING,
-            LogicalDataType.VARBINARY,
-    ):
+            elif type_definition.data_type in (
+                    LogicalDataType.DATE,
+                    LogicalDataType.DATETIME,
+            ):
+                df[col] = pd.to_datetime(
+                    df[col],
+                    format="mixed",
+                    errors="coerce",
+                )
+
+            else:
+                df[col] = df[col].astype("string")
+
+        return df
+
+    def get_type_definition(self, item: Item):
+        format_string = "string"
+
+        if "data_type" in item.properties:
+            logger.warning(
+                f'Item {item.name} uses the legacy "DATA_TYPE" '
+                f'attribute; use "format" instead in future'
+            )
+            format_string = item.get_property("DATA_TYPE")
+
+        if "format" in item.properties:
+            format_string = item.get_property("format")
+
         try:
-            length = int(parameters)
+            return self.parse_format(format_string=format_string)
         except ValueError:
-            raise ValueError(
-                f"Length must be an integer: '{format_string}'"
+            logger.warning(
+                "Unknown format '%s' for item '%s', "
+                "defaulting to string",
+                format_string,
+                item.name,
             )
 
-        return TypeDefinition(
-            data_type=data_type,
-            length=length,
-        )
-
-    if data_type == LogicalDataType.DECIMAL:
-        parts = [x.strip() for x in parameters.split(",")]
-
-        if len(parts) != 2:
-            raise ValueError(
-                f"Decimal format must be decimal(precision,scale): "
-                f"'{format_string}'"
+            return TypeDefinition(
+                LogicalDataType.STRING
             )
 
-        precision, scale = map(int, parts)
+    def get_type_definitions(self):
+        column_definitions = {}
+        if self.metadata is not None:
+            for item in self.dataset_specification.items:
+                meta = self.metadata.get_metadata(item)
+                if meta:
+                    name = meta.name
+                    if self.mapping:
+                        name = self.mapping.map_item(name)
+                    column_definitions[name] = self.get_type_definition(meta)
+        self.column_definitions = column_definitions
+        return column_definitions
 
-        return TypeDefinition(
-            data_type=data_type,
-            precision=precision,
-            scale=scale,
-        )
+    @staticmethod
+    def parse_format(format_string: str) -> TypeDefinition:
+        format_string = format_string.strip().lower()
 
-    raise ValueError(
-        f"{data_type.value} does not accept parameters"
-    )
-
-def get_type_definition(item: Item) -> TypeDefinition:
-    format_string = "string"
-
-    if "data_type" in item.properties:
-        logger.warning(
-            f'Item {item.name} uses the legacy "DATA_TYPE" '
-            f'attribute; use "format" instead in future'
-        )
-        format_string = item.get_property("DATA_TYPE")
-
-    if "format" in item.properties:
-        format_string = item.get_property("format")
-
-    try:
-        return parse_format(format_string)
-    except ValueError:
-        logger.warning(
-            "Unknown format '%s' for item '%s', "
-            "defaulting to string",
+        match = re.fullmatch(
+            r"([a-z]+)(?:\((.*?)\))?",
             format_string,
-            item.name,
         )
 
-        return TypeDefinition(
-            LogicalDataType.STRING
+        if not match:
+            raise ValueError(
+                f"Invalid format '{format_string}'"
+            )
+
+        data_type_name, parameters = match.groups()
+
+        if data_type_name not in FORMAT_TYPES:
+            raise ValueError(
+                f"Unsupported format '{format_string}'"
+            )
+
+        data_type = FORMAT_TYPES[data_type_name]
+
+        if parameters is None:
+            return TypeDefinition(data_type)
+
+        if data_type in (
+                LogicalDataType.STRING,
+                LogicalDataType.VARBINARY,
+        ):
+            try:
+                length = int(parameters)
+            except ValueError:
+                raise ValueError(
+                    f"Length must be an integer: '{format_string}'"
+                )
+
+            return TypeDefinition(
+                data_type=data_type,
+                length=length,
+            )
+
+        if data_type == LogicalDataType.DECIMAL:
+            parts = [x.strip() for x in parameters.split(",")]
+
+            if len(parts) != 2:
+                raise ValueError(
+                    f"Decimal format must be decimal(precision,scale): "
+                    f"'{format_string}'"
+                )
+
+            precision, scale = map(int, parts)
+
+            return TypeDefinition(
+                data_type=data_type,
+                precision=precision,
+                scale=scale,
+            )
+
+        raise ValueError(
+            f"{data_type.value} does not accept parameters"
         )
-
-
-def get_column_definitions(metadata: Metadata) -> dict[str, TypeDefinition]:
-    """
-    Returns the set of column type mappings for the metadata
-    :param metadata:
-    :return:
-    """
-    return {
-        item.name: get_type_definition(item)
-        for item in metadata.items
-    }
 
 
 def to_bool(x):
@@ -215,98 +329,3 @@ def to_bool(x):
     if x_str in {"false", "0", "0.0"}:
         return False
     return pd.NA
-
-
-def enforce_schema(
-    df: pd.DataFrame,
-    column_types: dict[str, TypeDefinition],
-) -> pd.DataFrame:
-    for col, type_definition in column_types.items():
-        if col not in df.columns:
-            continue
-
-        if type_definition.data_type in (
-                LogicalDataType.DOUBLE,
-                LogicalDataType.DECIMAL,
-        ):
-            df[col] = (
-                pd.to_numeric(
-                    df[col],
-                    errors="coerce",
-                )
-                .astype("float64")
-            )
-
-        elif type_definition.data_type in INTEGER_TYPES:
-            df[col] = (
-                pd.to_numeric(
-                    df[col],
-                    errors="coerce",
-                )
-                .astype(type_definition.pandas_type)
-            )
-
-        elif type_definition.data_type == LogicalDataType.BOOLEAN:
-            df[col] = (
-                df[col]
-                .map(to_bool)
-                .astype("boolean")
-            )
-
-        elif type_definition.data_type in (
-                LogicalDataType.DATE,
-                LogicalDataType.DATETIME,
-        ):
-            df[col] = pd.to_datetime(
-                df[col],
-                format="mixed",
-                errors="coerce",
-            )
-
-        else:
-            df[col] = df[col].astype("string")
-
-    return df
-
-
-def infer_logical_type(dtype: str) -> LogicalDataType:
-    dtype = str(dtype).lower()
-
-    if dtype in {"string", "category", "object"}:
-        return LogicalDataType.STRING
-
-    if dtype == "int32":
-        return LogicalDataType.INT
-
-    if dtype == "int64":
-        return LogicalDataType.BIGINT
-
-    if dtype in {"float64", "double[pyarrow]"}:
-        return LogicalDataType.DOUBLE
-
-    if dtype == "boolean":
-        return LogicalDataType.BOOLEAN
-
-    if dtype.startswith("datetime64"):
-        return LogicalDataType.DATETIME
-
-    raise ValueError(f"Could not infer type from {dtype}")
-
-
-def infer_sql_type(dtype: str) -> LogicalDataType:
-    dtype = str(dtype).lower()
-
-    if dtype in ['tinyint', 'int']:
-        return LogicalDataType.INT
-    if dtype == "bigint":
-        return LogicalDataType.BIGINT
-    if dtype in ['char', 'varchar', 'nvarchar', 'varbinary', 'text']:
-        return LogicalDataType.STRING
-    if dtype in ['real', 'decimal', 'double precision']:
-        return LogicalDataType.DOUBLE
-    if dtype in ['date']:
-        return LogicalDataType.DATE
-    if dtype in ['datetime']:
-        return LogicalDataType.DATETIME
-
-    raise ValueError(f"Could not infer type from {dtype}")
