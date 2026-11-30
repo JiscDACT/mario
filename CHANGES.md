@@ -12,6 +12,7 @@ on supporting the common standards for configuration-driven data pipelines and s
 * Extractor classes: The refactored DataExtractor has a more logical structure, making it easier to add more data sources
 * Consistent extraction behaviour: All extractors apply row constraints and column minimisation, not just SQL-based ones
 * Testing: More comprehensive test coverage
+* Better data type management: All data type handling is now in one module
 
 ## Removed
 * Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library
