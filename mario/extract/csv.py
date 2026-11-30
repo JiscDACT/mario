@@ -1,17 +1,17 @@
 import logging
 
 import pandas as pd
+from data_types import (
+    LogicalDataType,
+    TypeDefinition,
+    enforce_schema,
+    get_type_definition,
+)
 
 from mario.dataset_specification import DatasetSpecification
 from mario.extract.data_extractor import Extractor
 from mario.mapping import FieldMapping
 from mario.metadata import Metadata
-
-from data_types import (
-    get_type_definition,
-    enforce_schema,
-    TypeDefinition, LogicalDataType,
-)
 
 logger = logging.getLogger(__name__)
 

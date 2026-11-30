@@ -5,13 +5,16 @@ from copy import copy
 
 import pandas as pd
 import pytest
-
 from extract.csv import CsvExtractor
 from extract.data_extractor import Configuration, DataExtractor, DataFrameSource
 from extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
 from extract.streaming import PartitioningExtractor, StreamingDataExtractor
 
-from mario.dataset_specification import Constraint, Measure, dataset_specification_from_json
+from mario.dataset_specification import (
+    Constraint,
+    Measure,
+    dataset_specification_from_json,
+)
 from mario.metadata import metadata_from_json
 
 logger = logging.getLogger(__name__)

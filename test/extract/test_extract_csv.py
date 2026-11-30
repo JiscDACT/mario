@@ -1,7 +1,5 @@
 import pandas as pd
-import pytest
-
-from data_types import TypeDefinition, LogicalDataType
+from data_types import LogicalDataType, TypeDefinition
 from extract.csv import (
     load_csv_with_types,
 )

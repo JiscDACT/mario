@@ -10,7 +10,10 @@ from copy import deepcopy
 import requests
 
 from mario.api.aws import get_auth
-from mario.dataset_specification import DatasetSpecification, dataset_specification_to_json
+from mario.dataset_specification import (
+    DatasetSpecification,
+    dataset_specification_to_json,
+)
 from mario.metadata import Item, Metadata, metadata_from_json
 
 log = logging.getLogger(__name__)

@@ -3,8 +3,7 @@ from unittest.mock import Mock
 
 import pandas as pd
 import pytest
-
-from dataset_specification import DatasetSpecification, Constraint
+from dataset_specification import Constraint, DatasetSpecification
 from extract.csv import load_csv
 from mapping import FieldMapping
 

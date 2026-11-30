@@ -1,10 +1,16 @@
 import pandas as pd
 import pytest
+from data_types import (
+    LogicalDataType,
+    TypeDefinition,
+    enforce_schema,
+    get_column_definitions,
+    get_type_definition,
+    parse_format,
+    to_bool,
+)
 
-from data_types import parse_format, LogicalDataType, enforce_schema, to_bool, get_type_definition, \
-    get_column_definitions, TypeDefinition
-from mario.metadata import Metadata, Item
-
+from mario.metadata import Item, Metadata
 
 # ============================================================================
 # Test helpers

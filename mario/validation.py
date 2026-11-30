@@ -5,12 +5,14 @@ from extract.data_extractor import Configuration
 from mapping import FieldMapping
 from metadata import Item
 
-from mario.dataset_specification import DatasetSpecification, Measure
-from mario.metadata import Metadata
 from mario.data_types import (
     LogicalDataType,
-    get_type_definition, infer_logical_type, infer_sql_type,
+    get_type_definition,
+    infer_logical_type,
+    infer_sql_type,
 )
+from mario.dataset_specification import DatasetSpecification, Measure
+from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)
 

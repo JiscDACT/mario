@@ -1,7 +1,14 @@
 import os
 
-from mario.dataset_specification import dataset_specification_from_json, DatasetSpecification, Constraint, get_year_starts, \
-    dataset_specification_to_json, dataset_specification_from_dict, Measure
+from mario.dataset_specification import (
+    Constraint,
+    DatasetSpecification,
+    Measure,
+    dataset_specification_from_dict,
+    dataset_specification_from_json,
+    dataset_specification_to_json,
+    get_year_starts,
+)
 
 
 def test_import_dataset():

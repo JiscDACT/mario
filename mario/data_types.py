@@ -1,10 +1,9 @@
+import logging
+import re
 from dataclasses import dataclass
 from enum import Enum
-import re
-import logging
 
 import pandas as pd
-
 from metadata import Item, Metadata
 
 logger = logging.getLogger(__name__)

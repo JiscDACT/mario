@@ -1,5 +1,5 @@
-from typing import get_args, get_origin
 import logging
+from typing import get_args, get_origin
 
 logger = logging.getLogger(__name__)
 
