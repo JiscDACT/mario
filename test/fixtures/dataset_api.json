@@ -5,7 +5,6 @@
   "datasource": "student_fpe",
   "scope": "student",
   "context": "tdsa",
-  "onward_use": 1,
   "measures": [
     {
       "name": "Unrounded FPE",
