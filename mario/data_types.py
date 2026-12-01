@@ -11,7 +11,6 @@ import pandas as pd
 import pyarrow as pa
 
 from mario.dataset_specification import DatasetSpecification
-from mario.mapping import FieldMapping
 from mario.metadata import Item, Metadata
 
 logger = logging.getLogger(__name__)
@@ -185,12 +184,10 @@ class DataTypeHandler:
     def __init__(self,
                 dataset_specification: DatasetSpecification,
         metadata:Metadata | None = None,
-        mapping: FieldMapping | None = None,
         coerce_errors: bool = False):
 
         self.dataset_specification = dataset_specification
         self.metadata = metadata
-        self.mapping = mapping
         self.column_definitions = None
         self.coerce_errors = coerce_errors
         self.coerced_counts: dict[str, int] = {}
@@ -438,10 +435,7 @@ class DataTypeHandler:
             for item in self.dataset_specification.items:
                 meta = self.metadata.get_metadata(item)
                 if meta:
-                    name = meta.name
-                    if self.mapping:
-                        name = self.mapping.map_item(name)
-                    column_definitions[name] = self.get_type_definition(meta)
+                    column_definitions[meta.name] = self.get_type_definition(meta)
         self.column_definitions = column_definitions
         return column_definitions
 

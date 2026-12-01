@@ -15,7 +15,7 @@ from mario.dataset_specification import (
     DatasetSpecification,
     dataset_specification_to_json,
 )
-from mario.mapping import FieldMapping
+from mario.mapping import Mapping
 
 log = logging.getLogger(__name__)
 
@@ -88,11 +88,7 @@ class DataAPI:
             filepath_or_buffer=StringIO(response.text),
             dataset_specification=dataset,
             metadata=metadata,
-            mapping=FieldMapping(
-                'snake_case',
-                dataset.get_item_names(include_constraints=True),
-                metadata=metadata
-            )
+            mapping=Mapping.for_specification(dataset, metadata, 'snake_case')
         )
 
         log.info(f"Fetched {len(df)!s} rows from data API")

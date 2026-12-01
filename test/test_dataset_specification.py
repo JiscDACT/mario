@@ -21,16 +21,16 @@ def test_import_dataset():
 
 
 def test_effective_constraints_returns_explicit_constraints():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
         )
     ]
 
-    constraints = dataset.effective_constraints
+    constraints = dataset_specification.effective_constraints
 
     assert len(constraints) == 1
     assert constraints[0].item == "Gender"
@@ -38,14 +38,14 @@ def test_effective_constraints_returns_explicit_constraints():
 
 
 def test_effective_constraints_adds_onward_use_constraint():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
-    constraints = dataset.effective_constraints
+    constraints = dataset_specification.effective_constraints
 
     assert len(constraints) == 1
     assert constraints[0].item == "Onward use category 2"
@@ -53,21 +53,21 @@ def test_effective_constraints_adds_onward_use_constraint():
 
 
 def test_effective_constraints_keeps_explicit_constraints():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
         )
     ]
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
-    constraints = dataset.effective_constraints
+    constraints = dataset_specification.effective_constraints
 
     assert len(constraints) == 2
     assert {"Gender", "Onward use category 2"} == {
@@ -76,14 +76,14 @@ def test_effective_constraints_keeps_explicit_constraints():
 
 
 def test_get_item_names_returns_dimensions_and_measures():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.dimensions = ["Age"]
-    dataset.measures = [
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
         Measure("Student Count")
     ]
 
-    items = dataset.get_item_names()
+    items = dataset_specification.get_item_names()
 
     assert items == {
         "Age",
@@ -92,30 +92,30 @@ def test_get_item_names_returns_dimensions_and_measures():
 
 
 def test_get_item_names_excludes_calculated_measures_when_requested():
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["Age"]
-    dataset.measures = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
         Measure("Student Count"),
         Measure("Double Count", formula="[Student Count] * 2"),
     ]
 
-    assert dataset.get_item_names() == {"Age", "Student Count", "Double Count"}
-    assert dataset.get_item_names(exclude_calculated=True) == {"Age", "Student Count"}
+    assert dataset_specification.get_item_names() == {"Age", "Student Count", "Double Count"}
+    assert dataset_specification.get_item_names(exclude_calculated=True) == {"Age", "Student Count"}
 
 
 def test_get_item_names_includes_constraints_when_requested():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.dimensions = ["Age"]
+    dataset_specification.dimensions = ["Age"]
 
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
         )
     ]
 
-    items = dataset.get_item_names(
+    items = dataset_specification.get_item_names(
         include_constraints=True
     )
 
@@ -126,16 +126,16 @@ def test_get_item_names_includes_constraints_when_requested():
 
 
 def test_get_item_names_includes_effective_constraints():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.dimensions = ["Age"]
+    dataset_specification.dimensions = ["Age"]
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
-    items = dataset.get_item_names(
+    items = dataset_specification.get_item_names(
         include_constraints=True
     )
 
@@ -143,24 +143,24 @@ def test_get_item_names_includes_effective_constraints():
 
 
 def test_years_property_returns_year_starts():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.YEARS,
         "2021/22,2022/23,2023/24",
     )
 
-    assert dataset.years == [2021, 2022, 2023]
+    assert dataset_specification.years == [2021, 2022, 2023]
 
 
 def test_years_property_empty_when_not_specified():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    assert dataset.years == []
+    assert dataset_specification.years == []
 
 
 def test_dataset_from_dict_loads_constraint():
-    dataset = dataset_specification_from_dict(
+    dataset_specification = dataset_specification_from_dict(
         {
             "dimensions": [],
             "measures": [],
@@ -173,13 +173,13 @@ def test_dataset_from_dict_loads_constraint():
         }
     )
 
-    assert len(dataset.constraints) == 1
-    assert dataset.constraints[0].item == "Gender"
-    assert dataset.constraints[0].allowed_values == ["Male"]
+    assert len(dataset_specification.constraints) == 1
+    assert dataset_specification.constraints[0].item == "Gender"
+    assert dataset_specification.constraints[0].allowed_values == ["Male"]
 
 
 def test_dataset_from_dict_loads_measure_attributes():
-    dataset = dataset_specification_from_dict(
+    dataset_specification = dataset_specification_from_dict(
         {
             "measures": [
                 {
@@ -194,7 +194,7 @@ def test_dataset_from_dict_loads_measure_attributes():
         }
     )
 
-    measure = dataset.measures[0]
+    measure = dataset_specification.measures[0]
 
     assert measure.name == "Count"
     assert measure.aggregation == "count"
@@ -205,36 +205,36 @@ def test_dataset_from_dict_loads_measure_attributes():
 
 
 def test_dataset_to_json_uses_explicit_constraints_by_default():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
         )
     ]
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
-    result = dataset_specification_to_json(dataset)
+    result = dataset_specification_to_json(dataset_specification)
 
     assert len(result["constraints"]) == 1
     assert result["constraints"][0]["item"] == "Gender"
 
 
 def test_dataset_to_json_can_use_effective_constraints():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
     result = dataset_specification_to_json(
-        dataset,
+        dataset_specification,
         use_effective_constraints=True,
     )
 
@@ -253,24 +253,24 @@ def test_get_year_starts():
 
 
 def test_effective_constraints_does_not_modify_constraints():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
         )
     ]
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
 
-    _ = dataset.effective_constraints
+    _ = dataset_specification.effective_constraints
 
-    assert len(dataset.constraints) == 1
-    assert dataset.constraints[0].item == "Gender"
+    assert len(dataset_specification.constraints) == 1
+    assert dataset_specification.constraints[0].item == "Gender"
 
 
 def test_dataset_roundtrip():
@@ -291,79 +291,79 @@ def test_dataset_roundtrip():
         "onward_use": 2,
     }
 
-    dataset = dataset_specification_from_dict(source)
+    dataset_specification = dataset_specification_from_dict(source)
 
-    result = dataset_specification_to_json(dataset)
+    result = dataset_specification_to_json(dataset_specification)
 
     assert result["constraints"] == source["constraints"]
     assert result["onward_use"] == 2
 
 
 def test_validate_rejects_invalid_measure_aggregation():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.dimensions = ["Age"]
+    dataset_specification.dimensions = ["Age"]
 
-    dataset.measures = [
+    dataset_specification.measures = [
         Measure(
             name="Count",
             aggregation="banana",
         )
     ]
 
-    dataset.validate()
+    dataset_specification.validate()
 
     assert any(
         "unsupported aggregation"
         in error
-        for error in dataset.errors
+        for error in dataset_specification.errors
     )
 
 
 def test_validate_rejects_duplicate_dimensions():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.dimensions = [
+    dataset_specification.dimensions = [
         "Age",
         "Age",
     ]
 
-    dataset.measures = [
+    dataset_specification.measures = [
         Measure("Count"),
     ]
 
-    dataset.validate()
+    dataset_specification.validate()
 
     assert any(
         "Duplicate dimension"
         in error
-        for error in dataset.errors
+        for error in dataset_specification.errors
     )
 
 
 def test_items_returns_dimensions_and_measure_objects():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
     measure = Measure("Count")
 
-    dataset.dimensions = ["Age"]
-    dataset.measures = [measure]
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [measure]
 
-    assert dataset.items == [
+    assert dataset_specification.items == [
         "Age",
         measure,
     ]
 
 
 def test_effective_constraints_adds_year_constraint():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.YEARS,
         "2021/22,2022/23",
     )
 
-    constraints = dataset.effective_constraints
+    constraints = dataset_specification.effective_constraints
 
     assert len(constraints) == 1
 
@@ -374,14 +374,14 @@ def test_effective_constraints_adds_year_constraint():
 
 
 def test_get_item_names_includes_derived_year_constraint():
-    dataset = DatasetSpecification()
+    dataset_specification = DatasetSpecification()
 
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.YEARS,
         "2021/22",
     )
 
-    items = dataset.get_item_names(
+    items = dataset_specification.get_item_names(
         include_constraints=True
     )
 

@@ -4,11 +4,8 @@ from io import StringIO
 
 from mario.data_types import DataTypeHandler
 from mario.dataset_specification import DatasetSpecification, Measure
-from mario.mapping import FieldMapping
-from mario.extract.csv import (
-    MissingColumnsError,
-    load_csv_with_types,
-)
+from mario.extract.csv import load_csv_with_types
+from mario.mapping import MissingColumnsError
 from test.helpers import create_item, create_type_handler
 
 from mario.metadata import Metadata
@@ -73,32 +70,11 @@ def test_load_csv_normalises_header_names_before_typing(header):
     assert str(result["Academic Year"].dtype) == "Int32"
 
 
-def test_load_csv_normalises_header_for_snake_case_mapping():
-    metadata = Metadata()
-    metadata.add_item(create_item("Academic Year", {"format": "int"}))
-    handler = create_type_handler(metadata.items)
-    handler.mapping = FieldMapping("snake_case", ["Academic Year"])
-    result = load_csv_with_types(StringIO("Academic Year\n2024\n"), handler)
-
-    assert list(result.columns) == ["academic_year"]
-    assert str(result["academic_year"].dtype) == "Int32"
-
-
-def test_load_csv_ambiguous_header_is_reported_missing():
-    metadata = Metadata()
-    metadata.add_item(create_item("Year", {"format": "int"}))
-    with pytest.raises(MissingColumnsError):
-        load_csv_with_types(
-            StringIO("year,YEAR\n1,2\n"),
-            create_type_handler(metadata.items),
-        )
-
-
 def test_load_csv_with_types_ignores_missing_calculated_measure():
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["id"]
-    dataset.measures = [Measure("double_id", formula="id * 2")]
-    handler = DataTypeHandler(dataset_specification=dataset, metadata=Metadata())
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["id"]
+    dataset_specification.measures = [Measure("double_id", formula="id * 2")]
+    handler = DataTypeHandler(dataset_specification=dataset_specification, metadata=Metadata())
     result = load_csv_with_types(StringIO("id\n1\n"), handler)
 
     assert list(result.columns) == ["id"]

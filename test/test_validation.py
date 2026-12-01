@@ -55,22 +55,22 @@ def test_nulls():
 def test_missing_column():
     # The CSV extractor refuses data that lacks a declared column, so validate a
     # dataframe that is missing one
-    dataset = copy.deepcopy(DATASET)
+    dataset_specification = copy.deepcopy(DATASET)
     metadata = copy.deepcopy(METADATA)
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
         configuration=Configuration(file_path=ORDERS_PATH)
     )
     data = extractor.get_data_frame()
 
-    dataset.dimensions.append('bigliness')
+    dataset_specification.dimensions.append('bigliness')
     item = Item()
     item.name='bigliness'
     metadata.add_item(item)
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
         data=data
     )
@@ -139,20 +139,20 @@ def test_range_check():
 
 
 def test_pattern_validation_passes():
-    dataset = copy.deepcopy(DATASET)
-    dataset.dimensions.append('Order Identifier')
+    dataset_specification = copy.deepcopy(DATASET)
+    dataset_specification.dimensions.append('Order Identifier')
 
     configuration = Configuration(
         file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         data=extractor.get_data_frame()
     )
@@ -162,8 +162,8 @@ def test_pattern_validation_passes():
 
 
 def test_pattern_validation_fails():
-    dataset = copy.deepcopy(DATASET)
-    dataset.dimensions.append('Order Identifier')
+    dataset_specification = copy.deepcopy(DATASET)
+    dataset_specification.dimensions.append('Order Identifier')
     metadata = copy.deepcopy(METADATA)
     item = metadata.get_metadata('Order Identifier')
     item.set_property('pattern', r'US-20\d\d-\d{6}')
@@ -173,13 +173,13 @@ def test_pattern_validation_fails():
         file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
         configuration=configuration
     )
 
     validator = DataFrameValidator(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
         data=extractor.get_data_frame()
     )

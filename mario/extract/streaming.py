@@ -138,7 +138,7 @@ class StreamingDataExtractor(DataExtractor):
             with self.connection() as connection:
                 for df in pd.read_sql(self._query[0], connection, params=self._query[1],
                                       chunksize=options.chunk_size):
-                    df = self.mapping.df_to_logical(df)
+                    df = self.mapping.to_logical(df)
                     if options.validate:
                         self.validate_data(allow_nulls=options.allow_nulls, data=df)
                     table = pa.Table.from_pandas(df)
@@ -162,7 +162,7 @@ class StreamingDataExtractor(DataExtractor):
         header = True
 
         for df in pd.read_sql(query[0], connection, params=query[1], chunksize=options.chunk_size):
-            df = self.mapping.df_to_logical(df)
+            df = self.mapping.to_logical(df)
             if options.validate:
                 self.validate_data(allow_nulls=options.allow_nulls, data=df)
             df.to_csv(file_path, mode=mode, header=header, index=False, compression=compression_options)

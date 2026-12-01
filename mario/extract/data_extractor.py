@@ -8,7 +8,7 @@ from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract import factory
 from mario.extract.configuration import Configuration
 from mario.extract.options import CsvOptions
-from mario.mapping import FieldMapping
+from mario.mapping import Mapping
 from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ class Extractor(ABC):
                  configuration: Configuration,
                  dataset_specification: DatasetSpecification,
                  metadata: Metadata | None = None,
-                 mapping: FieldMapping | None = None,
+                 mapping: Mapping | None = None,
                  ):
         self.configuration = configuration
         self.dataset_specification = dataset_specification
@@ -72,11 +72,7 @@ class DataExtractor:
         self._data: DataFrame | None = None
         self._query = None
         self._total = 0
-        self.mapping = FieldMapping(
-            query_format=configuration.query_format,
-            items=dataset_specification.get_item_names(include_constraints=True),
-            metadata=metadata
-        )
+        self.mapping = Mapping.for_specification(dataset_specification, metadata, configuration.query_format)
 
         # Configure dataframe extractor
         if extractor is None:

@@ -27,5 +27,5 @@ class SqlExtractor(Extractor):
         finally:
             engine.dispose()
         if self.mapping:
-            df = self.mapping.df_to_logical(df)
+            df = self.mapping.to_logical(df)
         return df

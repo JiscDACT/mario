@@ -151,8 +151,8 @@ def test_stream_sql_to_csv_only_returns_dataset_items():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Remove ship mode
-    dataset = deepcopy(DATASET)
-    dataset.dimensions.remove('Ship Mode')
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.dimensions.remove('Ship Mode')
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -160,7 +160,7 @@ def test_stream_sql_to_csv_only_returns_dataset_items():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
@@ -170,7 +170,7 @@ def test_stream_sql_to_csv_only_returns_dataset_items():
     assert 'Ship Mode' not in df.columns
     # Calculated fields have no physical column to select
     expected = {
-        name for name in dataset.get_item_names()
+        name for name in dataset_specification.get_item_names()
         if not METADATA.get_metadata(name).get_property('formula')
     }
     assert set(df.columns) == expected
@@ -182,17 +182,17 @@ def test_column_mapping():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Rename 'region' to area
-    dataset = deepcopy(DATASET)
-    dataset.dimensions.remove('Region')
-    dataset.dimensions.append('Area')
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.dimensions.remove('Region')
+    dataset_specification.dimensions.append('Area')
     metadata = deepcopy(METADATA)
     meta = metadata.get_metadata('Region')
     meta.name = 'Area'
     meta.set_property('source_field_name', 'Region')
     assert metadata.get_metadata('Area') is not None
     assert metadata.get_metadata('Region') is None
-    assert 'Area' in dataset.dimensions
-    assert 'Region' not in dataset.dimensions
+    assert 'Area' in dataset_specification.dimensions
+    assert 'Region' not in dataset_specification.dimensions
 
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -201,7 +201,7 @@ def test_column_mapping():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
         configuration=configuration
     )
@@ -225,16 +225,16 @@ def test_csv_extractor_maps_constraint_columns_with_snake_case(tmp_path):
         create_item("Gender", {"format": "string"}),
         create_item("Count", {"format": "int"}),
     ])
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["Academic Year"]
-    dataset.measures = [Measure("Count")]
-    dataset.constraints = [Constraint(item="Gender", allowed_values=["F"])]
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Academic Year"]
+    dataset_specification.measures = [Measure("Count")]
+    dataset_specification.constraints = [Constraint(item="Gender", allowed_values=["F"])]
     path = tmp_path / "data.csv"
     path.write_text("academic_year,gender,count\n2024,F,1\n2024,M,2\n")
 
     df = DataExtractor(
         configuration=Configuration(file_path=str(path), query_format="snake_case"),
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
     ).get_data_frame()
 
@@ -258,13 +258,13 @@ def test_csv_totals():
 
 
 def test_csv_total_profit():
-    dataset = deepcopy(DATASET)
-    dataset.measures = [Measure(name='Profit')]
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.measures = [Measure(name='Profit')]
     configuration = Configuration(
         file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
@@ -273,13 +273,13 @@ def test_csv_total_profit():
 
 
 def test_csv_total_no_measures():
-    dataset = deepcopy(DATASET)
-    dataset.measures = []
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.measures = []
     configuration = Configuration(
         file_path=ORDERS_PATH
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
@@ -294,9 +294,9 @@ def test_stream_sql_subset_to_csv_with_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = deepcopy(DATASET)
-    dataset.measures = [Measure('Sales'), Measure('Profit')]
-    dataset.dimensions = ['Product Name']
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.measures = [Measure('Sales'), Measure('Profit')]
+    dataset_specification.dimensions = ['Product Name']
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -304,7 +304,7 @@ def test_stream_sql_subset_to_csv_with_total():
         query_builder=SubsetQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
@@ -322,9 +322,9 @@ def test_stream_sql_view_to_csv_with_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = deepcopy(DATASET)
-    dataset.measures = [Measure('Sales')]
-    dataset.dimensions = ['Product Name']
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.measures = [Measure('Sales')]
+    dataset_specification.dimensions = ['Product Name']
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -332,7 +332,7 @@ def test_stream_sql_view_to_csv_with_total():
         query_builder=ViewBasedQueryBuilder
     )
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
@@ -401,11 +401,11 @@ def test_partitioning_extractor():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = deepcopy(DATASET)
+    dataset_specification = deepcopy(DATASET)
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
-    dataset.constraints.append(constraint)
+    dataset_specification.constraints.append(constraint)
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -414,7 +414,7 @@ def test_partitioning_extractor():
     )
     extractor = PartitioningExtractor(
         configuration=configuration,
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         partition_column='City'
     )
@@ -436,8 +436,8 @@ def test_partitioning_extractor_streaming():
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
-    dataset = deepcopy(DATASET)
-    dataset.constraints.append(constraint)
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.constraints.append(constraint)
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -446,7 +446,7 @@ def test_partitioning_extractor_streaming():
     )
     extractor = PartitioningExtractor(
         configuration=configuration,
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         partition_column='City'
     )
@@ -471,8 +471,8 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield', 'Banana']
-    dataset = deepcopy(DATASET)
-    dataset.constraints.append(constraint)
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.constraints.append(constraint)
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -481,7 +481,7 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
     )
     extractor = PartitioningExtractor(
         configuration=configuration,
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         partition_column='City'
     )
@@ -560,8 +560,8 @@ def test_streaming_extractor_get_total_multiple_measures():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = deepcopy(DATASET)
-    dataset.measures = [Measure('Sales'), Measure('Profit')]
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.measures = [Measure('Sales'), Measure('Profit')]
 
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -571,7 +571,7 @@ def test_streaming_extractor_get_total_multiple_measures():
     )
 
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )
@@ -587,8 +587,8 @@ def test_streaming_extractor_get_total_no_measures():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = deepcopy(DATASET)
-    dataset.measures = []  # no measures
+    dataset_specification = deepcopy(DATASET)
+    dataset_specification.measures = []  # no measures
 
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -598,7 +598,7 @@ def test_streaming_extractor_get_total_no_measures():
     )
 
     extractor = StreamingDataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
     )

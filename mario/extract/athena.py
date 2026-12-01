@@ -13,7 +13,7 @@ from mario.extract.query_builder import build_query
 from mario.extract.sql import SqlExtractor
 from mario.extract.sql_literals import interpolate_sql
 from mario.extract.streaming import StreamingDataExtractor
-from mario.mapping import FieldMapping, rewrite_csv_header_with_fieldmapping
+from mario.mapping import Mapping, rewrite_csv_header_with_mapping
 from mario.utils import gzip_file
 
 logger = logging.getLogger(__name__)
@@ -40,11 +40,7 @@ class AthenaDataExtractor(StreamingDataExtractor):
     """
 
     def __init__(self, configuration: AthenaConfiguration, dataset_specification, metadata):
-        mapping = FieldMapping(
-            query_format=configuration.query_format,
-            items=dataset_specification.get_item_names(include_constraints=True),
-            metadata=metadata
-        )
+        mapping = Mapping.for_specification(dataset_specification, metadata, configuration.query_format)
 
         extractor = SqlExtractor(
             configuration=configuration,
@@ -155,9 +151,9 @@ class AthenaDataExtractor(StreamingDataExtractor):
         # Download raw Athena CSV
         wr.s3.download(path=s3_uri, local_file=file_path)
 
-        # Rewrite header with FieldMapping
+        # Rewrite header with Mapping
         try:
-            rewrite_csv_header_with_fieldmapping(file_path, self.mapping)
+            rewrite_csv_header_with_mapping(file_path, self.mapping)
         except Exception:
             if os.path.exists(file_path):
                 os.remove(file_path)

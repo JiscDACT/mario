@@ -3,7 +3,7 @@ import logging
 from mario import metadata
 from mario.extract.data_extractor import Configuration
 from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table
-from mario.mapping import FieldMapping
+from mario.mapping import Mapping
 from mario.metadata import Item
 
 from mario.data_types import (
@@ -26,7 +26,6 @@ class Validator:
     def __init__(self,
                  dataset_specification: DatasetSpecification,
                  metadata: Metadata | None = None,
-                 mapping: FieldMapping | None = None,
                  ):
         self.dataset_specification = dataset_specification
         self.metadata = metadata
@@ -35,7 +34,6 @@ class Validator:
         self.data_type_handler = DataTypeHandler(
             dataset_specification=dataset_specification,
             metadata=metadata,
-            mapping=mapping,
         )
 
     def __get_column_name__(self, item: Item):
@@ -311,16 +309,12 @@ class SqlValidator(Validator):
             self.connection = self.__get_connection__(configuration.connection_string)
         self.schema = configuration.schema
         self.view = configuration.view
-        self.mapping = FieldMapping(
-            query_format=configuration.query_format,
-            items=dataset_specification.get_item_names(include_constraints=True),
-            metadata=metadata
-        )
+        self.mapping = Mapping.for_specification(dataset_specification, metadata, configuration.query_format)
         self.cached_column_values = {}
 
     def __get_column_name__(self, item: Item):
         """ Returns the column name for a metadata item"""
-        return self.mapping.map_item(item.name)
+        return self.mapping.to_physical(item.name)
 
     def __read_sql__(self, sql: str, parameters: dict | None = None):
         """
@@ -351,7 +345,7 @@ class SqlValidator(Validator):
 
     def __get_column_with_segmentation__(self, item: Item, segmentation: str):
         column = quote_identifier(self.__get_column_name__(item))
-        segment = quote_identifier(self.mapping.map_item(segmentation))
+        segment = quote_identifier(self.mapping.to_physical(segmentation))
         sql = f"SELECT COUNT(DISTINCT {column}) FROM {self.__table__()} GROUP BY {segment}"
         return self.__read_sql__(sql)
 
@@ -405,9 +399,9 @@ class SqlValidator(Validator):
         # Levels are selected by their physical column but returned under their logical names
         levels = self.metadata.get_hierarchy(name)
         fields = ', '.join(
-            f'{quote_identifier(self.mapping.map_item(level))} AS {quote_identifier(level)}'
+            f'{quote_identifier(self.mapping.to_physical(level))} AS {quote_identifier(level)}'
             for level in levels)
-        group_by = ', '.join(quote_identifier(self.mapping.map_item(level)) for level in levels)
+        group_by = ', '.join(quote_identifier(self.mapping.to_physical(level)) for level in levels)
         sql = f"SELECT {fields} FROM {self.__table__()} GROUP BY {group_by}"
         return self.__read_sql__(sql)
 

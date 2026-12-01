@@ -23,7 +23,8 @@ _Avoid_: Data
 The process of extracting a subset of data from a **data source**, usually to fulfill a **manifest**
 
 **Mapping**:
-The relationship between the logical name of a measure or dimension, and the physical name used in a **data source**
+The relationship between the logical name of a measure or dimension, and the physical name used in a **data source**.
+It also resolves file headers to logical names, tolerating differences in whitespace, case and punctuation
 
 **Data Source**:
 A system or artefact from which data can be extracted. Examples include CSV files, Parquet files, 

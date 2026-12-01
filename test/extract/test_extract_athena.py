@@ -25,14 +25,14 @@ class MockHook:
 
 
 def get_test_conf():
-    dataset = DatasetSpecification()
-    dataset.dimensions = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = [
         "Academic Year",
         "Mode of study",
         "Country of HE provider"
     ]
-    dataset.measures = [Measure('Number')]
-    dataset.name = 'student_open_data'
+    dataset_specification.measures = [Measure('Number')]
+    dataset_specification.name = 'student_open_data'
     metadata = Metadata()
     academic_year = Item()
     academic_year.name = 'Academic Year'
@@ -54,14 +54,14 @@ def get_test_conf():
     config.aws_s3_staging_dir = AWS_ATHENA_RESULTS_DIR
     config.aws_region_name = AWS_REGION
 
-    return dataset, metadata, config
+    return dataset_specification, metadata, config
 
 
 def test_athena_count():
     if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
         pytest.skip("Skipping Athena test as AWS not configured")
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -69,10 +69,10 @@ def test_athena_count():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
-    total = extractor.get_total(measure=dataset.measures[0])
+    total = extractor.get_total(measure=dataset_specification.measures[0])
     assert total == 28_733_910
 
 
@@ -80,7 +80,7 @@ def test_athena_row_count():
     if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
         pytest.skip("Skipping Athena test as AWS not configured")
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -88,7 +88,7 @@ def test_athena_row_count():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
     total = extractor.get_row_count()
@@ -99,8 +99,8 @@ def test_athena_count_with_space():
     if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
         pytest.skip("Skipping Athena test as AWS not configured")
 
-    dataset, metadata, cfg = get_test_conf()
-    dataset.measures = [Measure(name='Number', aggregation='sum')]
+    dataset_specification, metadata, cfg = get_test_conf()
+    dataset_specification.measures = [Measure(name='Number', aggregation='sum')]
     cfg.query_builder = SubsetQueryBuilder
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
@@ -109,13 +109,13 @@ def test_athena_count_with_space():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
-    total = extractor.get_total(measure=dataset.measures[0])
+    total = extractor.get_total(measure=dataset_specification.measures[0])
 
-    print(dataset.measures[0].name)
-    print(extractor.mapping.as_physical[dataset.measures[0].name])
+    print(dataset_specification.measures[0].name)
+    print(extractor.mapping.to_physical(dataset_specification.measures[0].name))
 
     assert total == 287_339_10
 
@@ -126,7 +126,7 @@ def test_athena_save_data_as_csv():
     shutil.rmtree('output/test_athena', ignore_errors=True)
     os.makedirs('output/test_athena', exist_ok=True)
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -134,7 +134,7 @@ def test_athena_save_data_as_csv():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
     extractor.save_data_as_csv(
@@ -145,12 +145,12 @@ def test_athena_save_data_as_csv():
 
     # Load and test
     df = pd.read_csv('output/test_athena/test.csv')
-    for column in dataset.dimensions:
+    for column in dataset_specification.dimensions:
         assert column in df.columns
     assert 'Number' in df.columns
-    for dimension in dataset.dimensions:
+    for dimension in dataset_specification.dimensions:
         assert dimension in df.columns
-    assert len(df.columns) == len(dataset.items)
+    assert len(df.columns) == len(dataset_specification.items)
 
 
 def test_athena_validate():
@@ -160,7 +160,7 @@ def test_athena_validate():
     shutil.rmtree('../../output/test_athena', ignore_errors=True)
     os.makedirs('../../output/test_athena', exist_ok=True)
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -168,13 +168,13 @@ def test_athena_validate():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
     mock_hook = MockHook(extractor)
     cfg_validator = copy(cfg)
     cfg_validator.hook = mock_hook
     validator = SqlValidator(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         configuration=cfg_validator,
         metadata=metadata
     )
@@ -189,7 +189,7 @@ def test_athena_save_data_as_csv_with_gzip():
     shutil.rmtree('output/test_athena', ignore_errors=True)
     os.makedirs('output/test_athena', exist_ok=True)
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -197,7 +197,7 @@ def test_athena_save_data_as_csv_with_gzip():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
     extractor.save_data_as_csv(
@@ -208,12 +208,12 @@ def test_athena_save_data_as_csv_with_gzip():
 
     # Load and test
     df = pd.read_csv('output/test_athena/test.csv.gz')
-    for column in dataset.dimensions:
+    for column in dataset_specification.dimensions:
         assert column in df.columns
     assert 'Number' in df.columns
-    for dimension in dataset.dimensions:
+    for dimension in dataset_specification.dimensions:
         assert dimension in df.columns
-    assert len(df.columns) == len(dataset.items)
+    assert len(df.columns) == len(dataset_specification.items)
 
 
 def test_athena_with_constraints():
@@ -223,15 +223,15 @@ def test_athena_with_constraints():
     shutil.rmtree('output/test_athena_with_constraints', ignore_errors=True)
     os.makedirs('output/test_athena_with_constraints', exist_ok=True)
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     level_of_study = Item()
     level_of_study.name = 'Level of study'
     level_constraint = Constraint()
     level_constraint.item = level_of_study.name
     level_constraint.allowed_values = ['Postgraduate (research)', 'Postgraduate (taught)']
     metadata.add_item(level_of_study)
-    dataset.dimensions.append(level_of_study.name)
-    dataset.constraints.append(level_constraint)
+    dataset_specification.dimensions.append(level_of_study.name)
+    dataset_specification.constraints.append(level_constraint)
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -239,7 +239,7 @@ def test_athena_with_constraints():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
     extractor.save_data_as_csv(
@@ -250,12 +250,12 @@ def test_athena_with_constraints():
 
     # Load and test
     df = pd.read_csv('output/test_athena_with_constraints/test.csv')
-    for column in dataset.dimensions:
+    for column in dataset_specification.dimensions:
         assert column in df.columns
     assert 'Number' in df.columns
-    for dimension in dataset.dimensions:
+    for dimension in dataset_specification.dimensions:
         assert dimension in df.columns
-    assert len(df.columns) == len(dataset.items)
+    assert len(df.columns) == len(dataset_specification.items)
     assert len(df['Level of study'].unique()) == 2
 
 
@@ -266,15 +266,15 @@ def test_athena_with_constraints_and_apostrophes():
     shutil.rmtree('output/test_athena_with_constraints_and_apostrophes', ignore_errors=True)
     os.makedirs('output/test_athena_with_constraints_and_apostrophes', exist_ok=True)
 
-    dataset, metadata, cfg = get_test_conf()
+    dataset_specification, metadata, cfg = get_test_conf()
     provider = Item()
     provider.name = 'HE Provider'
     provider_constraint = Constraint()
     provider_constraint.item = provider.name
     provider_constraint.allowed_values = ["Queen's University Belfast", "City St George's, University of London"]
     metadata.add_item(provider)
-    dataset.dimensions.append(provider.name)
-    dataset.constraints.append(provider_constraint)
+    dataset_specification.dimensions.append(provider.name)
+    dataset_specification.constraints.append(provider_constraint)
     cfg.query_builder = SubsetQueryBuilder
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
@@ -282,7 +282,7 @@ def test_athena_with_constraints_and_apostrophes():
     extractor = AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
-        dataset_specification=dataset
+        dataset_specification=dataset_specification
     )
 
     extractor.save_data_as_csv(
@@ -293,12 +293,12 @@ def test_athena_with_constraints_and_apostrophes():
 
     # Load and test
     df = pd.read_csv('output/test_athena_with_constraints_and_apostrophes/test.csv')
-    for column in dataset.dimensions:
+    for column in dataset_specification.dimensions:
         assert column in df.columns
     assert 'Number' in df.columns
-    for dimension in dataset.dimensions:
+    for dimension in dataset_specification.dimensions:
         assert dimension in df.columns
-    assert len(df.columns) == len(dataset.items)
+    assert len(df.columns) == len(dataset_specification.items)
     assert len(df['HE Provider'].unique()) == 2
     assert "Queen's University Belfast" in df['HE Provider'].unique()
 

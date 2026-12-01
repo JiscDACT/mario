@@ -29,12 +29,12 @@ def test_parquet_extractor_applies_constraints_and_minimises(
     parquet_file = tmp_path / "test.parquet"
     df.to_parquet(parquet_file)
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["Age"]
-    dataset.measures = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
         Measure("Student Count")
     ]
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
@@ -45,7 +45,7 @@ def test_parquet_extractor_applies_constraints_and_minimises(
         configuration=DummyConfiguration(
             str(parquet_file)
         ),
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=None,
     )
 
@@ -76,12 +76,12 @@ def test_parquet_extractor_fails_when_constraint_column_missing(
     parquet_file = tmp_path / "test.parquet"
     df.to_parquet(parquet_file)
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["Age"]
-    dataset.measures = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
         Measure("Student Count")
     ]
-    dataset.constraints = [
+    dataset_specification.constraints = [
         Constraint(
             item="Gender",
             allowed_values=["Male"],
@@ -90,7 +90,7 @@ def test_parquet_extractor_fails_when_constraint_column_missing(
 
     extractor = ParquetExtractor(
         configuration=DummyConfiguration(str(parquet_file)),
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=None,
     )
 
@@ -112,12 +112,12 @@ def test_parquet_extractor_applies_effective_constraints(
     parquet_file = tmp_path / "test.parquet"
     df.to_parquet(parquet_file)
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["Age"]
-    dataset.measures = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
         Measure("Student Count")
     ]
-    dataset.set_property(
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
@@ -126,7 +126,7 @@ def test_parquet_extractor_applies_effective_constraints(
         configuration=DummyConfiguration(
             str(parquet_file)
         ),
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=None,
     )
 

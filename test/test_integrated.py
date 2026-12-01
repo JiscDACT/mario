@@ -14,17 +14,17 @@ def test_sql_extraction():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Set up local test database, drivers and connection string to run this
-    dataset = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
+    dataset_specification = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
     metadata = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
     # Add constraints so we test parameter generation
     constraint = Constraint()
     constraint.item = 'Ship Mode'
     constraint.allowed_values = ['First Class']
-    dataset.constraints.append(constraint)
+    dataset_specification.constraints.append(constraint)
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Dallas']
-    dataset.constraints.append(constraint)
+    dataset_specification.constraints.append(constraint)
 
     configuration = Configuration(
         connection_string=os.environ.get("CONNECTION_STRING"),
@@ -33,7 +33,7 @@ def test_sql_extraction():
         query_builder=SubsetQueryBuilder
     )
     extractor = DataExtractor(
-        dataset_specification=dataset,
+        dataset_specification=dataset_specification,
         metadata=metadata,
         configuration=configuration
     )

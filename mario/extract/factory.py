@@ -1,6 +1,6 @@
 from mario.dataset_specification import DatasetSpecification
 from mario.extract.configuration import Configuration
-from mario.mapping import FieldMapping
+from mario.mapping import Mapping
 from mario.metadata import Metadata
 
 
@@ -8,7 +8,7 @@ def get_extractor(
         configuration: Configuration,
         dataset_specification: DatasetSpecification,
         metadata: Metadata | None = None,
-        mapping: FieldMapping | None = None,
+        mapping: Mapping | None = None,
 ):
     if not configuration:
         raise ValueError("No configuration provided")

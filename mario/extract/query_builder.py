@@ -7,7 +7,7 @@ from pypika import functions as fn
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.data_extractor import Configuration
 from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table
-from mario.mapping import FieldMapping
+from mario.mapping import Mapping
 from mario.metadata import Metadata
 from mario.utils import to_snake_case
 
@@ -50,7 +50,7 @@ class QueryBuilder:
         self.configuration = configuration
         self.metadata = metadata
         self.dataset_specification = dataset_specification
-        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.get_item_names(include_constraints=True), metadata=metadata)
+        self.mapping = Mapping.for_specification(dataset_specification, metadata, configuration.query_format)
 
     def create_query(self) -> list:
         raise NotImplementedError
@@ -81,7 +81,7 @@ class ViewBasedQueryBuilder(QueryBuilder):
         if measure is None:
             _sql = f'SELECT COUNT(*) FROM {table}'
         else:
-            _sql = f'SELECT SUM({quote_identifier(self.mapping.map_item(measure.name))}) FROM {table}'
+            _sql = f'SELECT SUM({quote_identifier(self.mapping.to_physical(measure.name))}) FROM {table}'
 
         _params = []
         return [_sql, _params]
@@ -97,7 +97,7 @@ class ViewBasedQueryBuilder(QueryBuilder):
             meta = self.metadata.get_metadata(name)
             if meta is not None and meta.get_property('formula'):
                 continue
-            columns.append(quote_identifier(self.mapping.map_item(name)))
+            columns.append(quote_identifier(self.mapping.to_physical(name)))
 
         if not columns:
             raise ValueError("Dataset specification has no items to select")
@@ -138,7 +138,7 @@ class SubsetQueryBuilder(QueryBuilder):
             measures.append(fn.Count('*', 'Count'))
         else:
             measure_label = measure.label or measure.name
-            measure_phys = self.mapping.map_item(measure.name)
+            measure_phys = self.mapping.to_physical(measure.name)
             measures.append(fn.Sum(self.table[measure_phys], measure_label))
 
         q = Query().from_(self.table).select(*measures)
@@ -160,14 +160,14 @@ class SubsetQueryBuilder(QueryBuilder):
                 name = field.name
             meta = self.metadata.get_metadata(name)
             if meta is None or not meta.get_property('formula'):
-                select_fields.append(self.mapping.map_item(name))
+                select_fields.append(self.mapping.to_physical(name))
         group_fields = select_fields.copy()
 
         # remove measures from regular select
         measures = []
         for measure_field in self.dataset_specification.measures:
             measure_label = measure_field.label or measure_field.name
-            measure = self.mapping.map_item(measure_field.name)
+            measure = self.mapping.to_physical(measure_field.name)
             if measure in select_fields:
                 select_fields.remove(measure)
                 group_fields.remove(measure)
@@ -196,7 +196,7 @@ class SubsetQueryBuilder(QueryBuilder):
         # any contextual constraints based on the dataset properties
         # as well as those explicitly set
         for constraint in self.dataset_specification.effective_constraints:
-            column = self.mapping.map_item(constraint.item)
+            column = self.mapping.to_physical(constraint.item)
             placeholders = []
             if constraint.allowed_values:
                 for i in range(len(constraint.allowed_values)):

@@ -1,29 +1,13 @@
 from io import StringIO
-from unittest.mock import Mock
-
 import pandas as pd
 import pytest
 from mario.dataset_specification import Constraint, DatasetSpecification
 from mario.data_types import DataConversionError
 from mario.extract.csv import load_csv
-from mario.mapping import FieldMapping
+from mario.mapping import Mapping
 
 from test.helpers import create_item, create_metadata
 
-
-class DummyMapping(FieldMapping):
-    def __init__(self, **kwargs):
-        pass
-
-    def map_item(self, name):
-        return {
-            "logical_id": "physical_id",
-        }.get(name, name)
-
-    def df_to_logical(self, df):
-        return df.rename(
-            columns={"physical_id": "logical_id"}
-        )
 
 
 def test_load_csv_basic():
@@ -33,8 +17,8 @@ def test_load_csv_basic():
             create_item("name", {"format": "string"}),
         ]
     )
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['id', 'name']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['id', 'name']
 
     csv_data = StringIO(
         "id,name\n"
@@ -44,9 +28,9 @@ def test_load_csv_basic():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert list(df.columns) == ["id", "name"]
@@ -62,8 +46,8 @@ def test_load_csv_ignores_missing_metadata():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['id', 'missing']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['id', 'missing']
 
     csv_data = StringIO(
         "id, missing\n"
@@ -72,9 +56,9 @@ def test_load_csv_ignores_missing_metadata():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert list(df.columns) == ["id", "missing"]
@@ -88,8 +72,8 @@ def test_load_csv_removed_extra_fields():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['id']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['id']
 
     csv_data = StringIO(
         "id, missing\n"
@@ -98,9 +82,9 @@ def test_load_csv_removed_extra_fields():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert list(df.columns) == ["id"]
@@ -116,8 +100,8 @@ def test_load_csv_datetime():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['created']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['created']
 
     csv_data = StringIO(
         "created\n"
@@ -127,9 +111,9 @@ def test_load_csv_datetime():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        Mapping.for_specification(dataset_specification, metadata),
         coerce_errors=True,
     )
 
@@ -144,15 +128,15 @@ def test_load_csv_datetime():
 
 def test_load_csv_datetime_fails_by_default():
     metadata = create_metadata([create_item("created", {"format": "datetime"})])
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['created']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['created']
 
     with pytest.raises(DataConversionError):
         load_csv(
             StringIO("created\n2024-01-01\ninvalid\n"),
-            dataset,
+            dataset_specification,
             metadata,
-            FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+            Mapping.for_specification(dataset_specification, metadata),
         )
 
 
@@ -161,13 +145,13 @@ def test_load_csv_with_mapping():
         [
             create_item(
                 "logical_id",
-                {"format": "int"},
+                {"format": "int", "source_field_name": "physical_id"},
             ),
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['logical_id']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['logical_id']
 
     csv_data = StringIO(
         "physical_id\n"
@@ -177,47 +161,14 @@ def test_load_csv_with_mapping():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        DummyMapping(),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert list(df.columns) == ["logical_id"]
     assert str(df["logical_id"].dtype) == "Int32"
     assert df["logical_id"].tolist() == [1, 2]
-
-
-def test_load_csv_calls_df_to_logical():
-    mapping = Mock()
-
-    mapping.map_item.side_effect = lambda x: x
-    mapping.df_to_logical.side_effect = lambda df: df
-
-    metadata = create_metadata(
-        [
-            create_item(
-                "id",
-                {"format": "int"},
-            ),
-        ]
-    )
-
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['id']
-
-    csv_data = StringIO(
-        "id\n"
-        "1\n"
-    )
-
-    load_csv(
-        csv_data,
-        dataset,
-        metadata,
-        mapping,
-    )
-
-    mapping.df_to_logical.assert_called_once()
 
 
 def test_load_csv_does_not_skip_first_data_row():
@@ -230,8 +181,8 @@ def test_load_csv_does_not_skip_first_data_row():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ['id']
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ['id']
 
     csv_data = StringIO(
         "id\n"
@@ -241,9 +192,9 @@ def test_load_csv_does_not_skip_first_data_row():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert len(df) == 2
@@ -264,14 +215,14 @@ def test_load_csv_from_file_path_returns_dataframe(tmp_path):
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["id"]
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["id"]
 
     result = load_csv(
         str(csv_file),
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert result is not None
@@ -286,9 +237,9 @@ def test_load_csv_applies_constraint():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["id"]
-    dataset.constraints = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["id"]
+    dataset_specification.constraints = [
         Constraint(
             item="gender",
             allowed_values=["Male"],
@@ -304,15 +255,9 @@ def test_load_csv_applies_constraint():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(
-            query_format=None,
-            metadata=metadata,
-            items=dataset.get_item_names(
-                include_constraints=True
-            ),
-        ),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert df["id"].tolist() == [1, 3]
@@ -333,9 +278,9 @@ def test_load_csv_applies_effective_onward_use_constraint():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["id"]
-    dataset.set_property(
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["id"]
+    dataset_specification.set_property(
         DatasetSpecification.ONWARD_USE_CATEGORY,
         2,
     )
@@ -349,15 +294,9 @@ def test_load_csv_applies_effective_onward_use_constraint():
 
     df = load_csv(
         csv_data,
-        dataset,
+        dataset_specification,
         metadata,
-        FieldMapping(
-            query_format=None,
-            metadata=metadata,
-            items=dataset.get_item_names(
-                include_constraints=True
-            ),
-        ),
+        Mapping.for_specification(dataset_specification, metadata),
     )
 
     assert df["id"].tolist() == [1, 3]
@@ -374,9 +313,9 @@ def test_load_csv_raises_when_constraint_column_missing():
         ]
     )
 
-    dataset = DatasetSpecification()
-    dataset.dimensions = ["id"]
-    dataset.constraints = [
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["id"]
+    dataset_specification.constraints = [
         Constraint(
             item="gender",
             allowed_values=["Male"],
@@ -392,15 +331,9 @@ def test_load_csv_raises_when_constraint_column_missing():
     with pytest.raises(ValueError) as exc_info:
         load_csv(
             csv_data,
-            dataset,
+            dataset_specification,
             metadata,
-            FieldMapping(
-                query_format=None,
-                metadata=metadata,
-                items=dataset.get_item_names(
-                    include_constraints=True
-                ),
-            ),
+            Mapping.for_specification(dataset_specification, metadata),
         )
 
     assert "gender" in str(exc_info.value)
