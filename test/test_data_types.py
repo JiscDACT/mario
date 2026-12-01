@@ -532,3 +532,26 @@ def test_string_within_declared_length_is_unchanged():
     assert list(result["value"]) == ["abc", "é", ""]
 
 
+@pytest.mark.parametrize("data_format", [
+    "int", "bigint", "double", "decimal", "decimal(5,2)", "boolean", "date", "datetime",
+])
+def test_blank_values_are_null_for_non_string_types(data_format):
+    values = {
+        "int": "3", "bigint": "3", "double": "3.5", "decimal": "3.5", "decimal(5,2)": "3.50",
+        "boolean": "true", "date": "2024-01-05", "datetime": "2024-01-05 10:00:00",
+    }[data_format]
+    handler, result = _enforce([values, " ", "", "\t"], data_format)
+    assert result["value"].notna().tolist() == [True, False, False, False]
+    assert handler.coerced_counts == {}
+
+
+def test_blank_values_are_kept_for_string_columns():
+    _, result = _enforce(["a", " ", ""], "string")
+    assert list(result["value"]) == ["a", " ", ""]
+
+
+def test_non_blank_invalid_values_still_raise():
+    with pytest.raises(DataConversionError):
+        _enforce(["3", " ", "x"], "int")
+
+

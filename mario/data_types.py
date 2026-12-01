@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import re
 from dataclasses import dataclass
@@ -157,6 +159,11 @@ SQL_TYPE_NAMES = {
         LogicalDataType.DATETIME),
 }
 
+TEXT_TYPES = {
+    LogicalDataType.STRING,
+    LogicalDataType.VARBINARY,
+}
+
 INTEGER_TYPES = {
     LogicalDataType.INT,
     LogicalDataType.BIGINT,
@@ -208,7 +215,8 @@ class DataTypeHandler:
 
             data_type = type_definition.data_type
             original = df[col]
-
+            if data_type not in TEXT_TYPES:
+                original = self._blank_to_null(original)
             if data_type == LogicalDataType.DECIMAL and type_definition.precision is not None:
                 df[col] = self._to_decimal(col, original, type_definition)
 
@@ -253,6 +261,14 @@ class DataTypeHandler:
         has_time = (converted != converted.dt.normalize()).fillna(False).astype(bool)
         self._check(col, converted, has_time, reason="have a time component but the column is a date")
         return converted.mask(has_time).dt.normalize()
+
+    @staticmethod
+    def _blank_to_null(series: pd.Series) -> pd.Series:
+        """Empty and whitespace-only text is a missing value, not a conversion failure"""
+        if not (pd.api.types.is_string_dtype(series) or pd.api.types.is_object_dtype(series)):
+            return series
+        blank = series.map(lambda v: isinstance(v, str) and not v.strip())
+        return series.mask(blank.astype(bool))
 
     def _check(self, col: str, original: pd.Series, failed: pd.Series,
                reason: str = "cannot be converted to its declared type"):
