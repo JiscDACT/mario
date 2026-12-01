@@ -157,7 +157,7 @@ class SubsetQueryBuilder(QueryBuilder):
             if isinstance(field, Measure):
                 name = field.name
             meta = self.metadata.get_metadata(name)
-            if not meta.get_property('formula'):
+            if meta is None or not meta.get_property('formula'):
                 select_fields.append(self.mapping.map_item(name))
         group_fields = select_fields.copy()
 

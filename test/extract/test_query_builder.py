@@ -29,6 +29,23 @@ def test_totals_query_for_measure_outside_dataset_specification(builder):
     assert '"unit_price"' in sql
 
 
+@pytest.mark.parametrize("builder", [ViewBasedQueryBuilder, SubsetQueryBuilder])
+def test_query_for_items_without_metadata(builder):
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions.append('fruit')
+    dataset_specification.measures.append(Measure('volume'))
+    configuration = Configuration(schema='dbo', view='v_extract_test')
+
+    query = builder(
+        dataset_specification=dataset_specification,
+        configuration=configuration,
+        metadata=Metadata(),
+    ).create_query()
+
+    assert '"fruit"' in query[0]
+    assert '"volume"' in query[0]
+
+
 def test_query_builder():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')
