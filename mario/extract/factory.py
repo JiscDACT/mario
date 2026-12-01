@@ -28,15 +28,8 @@ def get_extractor(
             metadata=metadata,
             mapping=mapping
         )
-    elif configuration.hook is not None:
-        from mario.extract.airflow import AirflowExtractor
-        return AirflowExtractor(
-            configuration=configuration,
-            dataset_specification=dataset_specification,
-            metadata=metadata,
-            mapping=mapping
-        )
-    elif configuration.connection_string is not None:
+    elif (configuration.hook is not None or configuration.connection_string is not None
+          or configuration.query_executor is not None):
         from mario.extract.sql import SqlExtractor
         return SqlExtractor(
             configuration=configuration,

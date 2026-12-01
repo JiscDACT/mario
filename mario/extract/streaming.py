@@ -1,5 +1,4 @@
 import logging
-from contextlib import contextmanager
 
 import pandas as pd
 from mario.extract.options import CsvOptions, OutputOptions
@@ -11,6 +10,8 @@ from mario.extract.data_extractor import (
     DataExtractor,
     Extractor,
 )
+from mario.extract.query_builder import build_query
+from mario.extract.query_execution import execute_query, fetch_total
 from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)
@@ -33,49 +34,13 @@ class StreamingDataExtractor(DataExtractor):
         self._data = None
 
     def __build_query__(self):
-        logger.info("Building query")
-        self._query = ''
-        if self.configuration.query_builder is not None:
-            from mario.extract.query_builder import QueryBuilder
-            query_builder: QueryBuilder = self.configuration.query_builder(
-                configuration=self.configuration,
-                metadata=self.metadata,
-                dataset_specification=self.dataset_specification)
-            self._query = query_builder.create_query()
-        else:
-            raise NotImplementedError
+        self._query = build_query(self.configuration, self.dataset_specification, self.metadata)
 
     def get_data_frame(self) -> pd.DataFrame:
         if self._data is None:
             raise NotImplementedError("Dataframe is not available when using a streaming extractor")
         else:
             return self._data
-
-    def get_connection(self):
-        from sqlalchemy import create_engine
-
-        if self.configuration.hook is not None:
-            return self.configuration.hook.get_conn()
-
-        assert self.configuration.connection_string
-        engine = create_engine(self.configuration.connection_string)
-        connection = engine.connect().execution_options(stream_results=True)
-        return connection
-
-    @contextmanager
-    def connection(self):
-        """
-        Opens a connection with get_connection() and always closes it (and
-        disposes the SQLAlchemy engine it came from) when the block exits.
-        """
-        connection = self.get_connection()
-        try:
-            yield connection
-        finally:
-            engine = getattr(connection, "engine", None)
-            connection.close()
-            if engine is not None:
-                engine.dispose()
 
     def save_data_as_csv(self, file_path: str, **kwargs):
         self.stream_sql_to_csv(file_path=file_path, **kwargs)
@@ -87,19 +52,7 @@ class StreamingDataExtractor(DataExtractor):
         )
 
     def _get_measure_total(self, measure: Measure | None):
-        if self.configuration.query_builder is not None:
-            from mario.extract.query_builder import QueryBuilder
-            logger.info("Building totals query")
-            query_builder: QueryBuilder = self.configuration.query_builder(
-                configuration=self.configuration,
-                metadata=self.metadata,
-                dataset_specification=self.dataset_specification)
-            totals_query = query_builder.create_totals_query(measure=measure)
-            with self.connection() as connection:
-                totals_df = pd.read_sql(totals_query[0], connection, params=totals_query[1])
-            return totals_df.iat[0, 0]
-        else:
-            raise NotImplementedError
+        return fetch_total(self.configuration, self.dataset_specification, self.metadata, measure)
 
     def get_row_count(self):
         return self._get_measure_total(None)
@@ -131,14 +84,12 @@ class StreamingDataExtractor(DataExtractor):
 
         options = OutputOptions(**kwargs)
         self.__build_query__()
-        logger.info("Executing query")
 
         writer = None
         try:
-            with self.connection() as connection:
-                for df in pd.read_sql(self._query[0], connection, params=self._query[1],
-                                      chunksize=options.chunk_size):
-                    df = self.mapping.to_logical(df)
+            with execute_query(self.configuration, self._query, self.mapping,
+                               options.chunk_size) as frames:
+                for df in frames:
                     if options.validate:
                         self.validate_data(allow_nulls=options.allow_nulls, data=df)
                     table = pa.Table.from_pandas(df)
@@ -150,7 +101,7 @@ class StreamingDataExtractor(DataExtractor):
             if writer is not None:
                 writer.close()
 
-    def stream_sql_query_to_csv(self, file_path, query, connection, **kwargs):
+    def stream_sql_query_to_csv(self, file_path, query, **kwargs):
         options = CsvOptions(**kwargs)
         if options.compress_using_gzip:
             compression_options = {"method": 'gzip'}
@@ -161,14 +112,14 @@ class StreamingDataExtractor(DataExtractor):
         mode = 'w'
         header = True
 
-        for df in pd.read_sql(query[0], connection, params=query[1], chunksize=options.chunk_size):
-            df = self.mapping.to_logical(df)
-            if options.validate:
-                self.validate_data(allow_nulls=options.allow_nulls, data=df)
-            df.to_csv(file_path, mode=mode, header=header, index=False, compression=compression_options)
-            if header:
-                header = False
-                mode = "a"
+        with execute_query(self.configuration, query, self.mapping, options.chunk_size) as frames:
+            for df in frames:
+                if options.validate:
+                    self.validate_data(allow_nulls=options.allow_nulls, data=df)
+                df.to_csv(file_path, mode=mode, header=header, index=False, compression=compression_options)
+                if header:
+                    header = False
+                    mode = "a"
 
 
     def stream_sql_to_csv(self, file_path, **kwargs):
@@ -179,14 +130,11 @@ class StreamingDataExtractor(DataExtractor):
         """
         self.__build_query__()
         options = CsvOptions(**kwargs)
-        logger.info("Executing query")
-        with self.connection() as connection:
-            self.stream_sql_query_to_csv(
-                file_path=file_path,
-                query=self._query,
-                connection=connection,
-                **kwargs
-            )
+        self.stream_sql_query_to_csv(
+            file_path=file_path,
+            query=self._query,
+            **kwargs
+        )
         if options.compress_using_gzip:
             file_path = file_path + '.gz'
         return file_path
@@ -232,37 +180,7 @@ class PartitioningExtractor(StreamingDataExtractor):
         if not partition_found:
             raise ValueError("Partition not found in constraints")
 
-        if self.configuration.query_builder is not None:
-            from mario.extract.query_builder import QueryBuilder
-            query_builder: QueryBuilder = self.configuration.query_builder(
-                configuration=self.configuration,
-                metadata=self.metadata,
-                dataset_specification=specification)
-            query = query_builder.create_query()
-        else:
-            raise NotImplementedError
-
-        return query
-
-    def __extract_from_sql_using_partition__(self, partition_value):
-        logger.info("Executing query")
-        assert self.configuration.connection_string
-        query = self.__build_query_using_partition__(partition_value=partition_value)
-        from sqlalchemy import create_engine
-        engine = create_engine(self.configuration.connection_string)
-        try:
-            with engine.connect() as connection:
-                df = pd.read_sql(sql=query[0], con=connection, params=query[1])
-        finally:
-            engine.dispose()
-        if self._data is None:
-            self._data = df
-        else:
-            self._data = pd.concat([self._data, df], axis=0)
-
-    def __extract_from_sql__(self):
-        for value in self.__get_partition_values__():
-            self.__extract_from_sql_using_partition__(partition_value=value)
+        return build_query(self.configuration, specification, self.metadata)
 
     def get_data_frame(self) -> pd.DataFrame:
         raise NotImplementedError()
@@ -282,15 +200,12 @@ class PartitioningExtractor(StreamingDataExtractor):
         apart from chunks of rows as they are read.
         Optionally, data can be validated as it is read.
         """
-        logger.info("Executing query")
-        with self.connection() as connection:
-            for partition_value in self.__get_partition_values__():
-                query = self.__build_query_using_partition__(partition_value=partition_value)
-                self.stream_sql_query_to_csv(
-                    connection=connection,
-                    query=query,
-                    file_path=file_path,
-                    **kwargs
-                )
+        for partition_value in self.__get_partition_values__():
+            query = self.__build_query_using_partition__(partition_value=partition_value)
+            self.stream_sql_query_to_csv(
+                query=query,
+                file_path=file_path,
+                **kwargs
+            )
 
         return file_path

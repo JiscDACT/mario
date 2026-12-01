@@ -8,6 +8,7 @@ from mario.extract.configuration import Configuration
 from mario.extract.query_builder import SubsetQueryBuilder
 from mario.extract.streaming import StreamingDataExtractor
 from mario.metadata import Item, Metadata
+from test.extract.mocks import FakeQueryExecutor
 
 
 def test_streaming_applies_query_parameters(tmp_path):
@@ -47,8 +48,6 @@ def test_streaming_applies_query_parameters(tmp_path):
 
 
 def test_streaming_closes_connection_on_error(tmp_path):
-    from unittest.mock import MagicMock
-
     spec = DatasetSpecification()
     spec.dimensions.append('fruit')
     spec.measures.append(Measure('volume'))
@@ -57,14 +56,14 @@ def test_streaming_closes_connection_on_error(tmp_path):
         item = Item()
         item.name = name
         metadata.add_item(item)
+    frame = pd.DataFrame({'fruit': ['a', 'b', 'c'], 'volume': [1, 2, 3]})
+    executor = FakeQueryExecutor(frame, fail_after=1)
     configuration = Configuration(schema='s', view='v', query_builder=SubsetQueryBuilder,
-                                  connection_string='postgresql://unused')
+                                  query_executor=executor)
     extractor = StreamingDataExtractor(configuration, spec, metadata)
-    connection = MagicMock(spec=["close"])
-    extractor.get_connection = lambda: connection
 
     for save in (extractor.stream_sql_to_csv, extractor.stream_sql_to_parquet):
-        connection.reset_mock()
-        with pytest.raises(Exception):
-            save(str(tmp_path / "out"))
-        connection.close.assert_called_once()
+        executor.closed = 0
+        with pytest.raises(RuntimeError):
+            save(str(tmp_path / "out"), chunk_size=1)
+        assert executor.closed == 1

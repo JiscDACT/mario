@@ -66,6 +66,11 @@ An **extractor** that reads a whole file into memory, then enforces types, appli
 constraints and drops other columns itself, as a query does for SQL-based extractors.
 CSV and Parquet are File Extractors; a new file format implements only `read()`.
 
+**Query Execution**
+Building, running and releasing a query against a SQL-based **data source**, then translating the result to
+**logical names** through the **mapping**. It runs through a `QueryExecutor` adapter (SQLAlchemy, a hook, or Athena),
+whole or in chunks, and always releases the connection, even on error or early stop.
+
 **Transformation**
 A process that modifies a **dataset** after **extraction**, such as,
 rounding, column pruning, enrichment, or renaming.

@@ -396,38 +396,6 @@ def test_dataframe_extractor_rejects_incorrect_column_types():
     assert extractor.get_total() == 2326534.3543
 
 
-def test_partitioning_extractor():
-    # Skip this test if we don't have a connection string
-    if not os.environ.get('CONNECTION_STRING'):
-        pytest.skip("Skipping SQL test as no database configured")
-
-    dataset_specification = deepcopy(DATASET)
-    constraint = Constraint()
-    constraint.item = 'City'
-    constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
-    dataset_specification.constraints.append(constraint)
-    configuration = Configuration(
-        connection_string=os.environ.get('CONNECTION_STRING'),
-        schema="dev",
-        view="superstore",
-        query_builder=SubsetQueryBuilder
-    )
-    extractor = PartitioningExtractor(
-        configuration=configuration,
-        dataset_specification=dataset_specification,
-        metadata=METADATA,
-        partition_column='City'
-    )
-    extractor.__extract_from_sql_using_partition__(partition_value='Houston')
-    df = extractor._data
-    assert len(df) == 377
-
-    extractor._data = None
-    extractor.__extract_from_sql__()
-    df = extractor._data
-    assert df['City'].nunique() == 3
-
-
 def test_partitioning_extractor_streaming():
     # Skip this test if we don't have a connection string
     if not os.environ.get('CONNECTION_STRING'):

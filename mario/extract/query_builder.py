@@ -14,20 +14,41 @@ from mario.utils import to_snake_case
 logger = logging.getLogger(__name__)
 
 
+def _create_query_builder(
+        configuration: Configuration,
+        dataset_specification: DatasetSpecification,
+        metadata: Metadata | None) -> "QueryBuilder":
+    if configuration.query_builder is None:
+        raise NotImplementedError
+    return configuration.query_builder(
+        configuration=configuration,
+        metadata=metadata,
+        dataset_specification=dataset_specification)
+
+
 def build_query(
         configuration: Configuration,
         dataset_specification: DatasetSpecification,
         metadata: Metadata | None = None) -> list:
     logger.info("Building query")
-    if configuration.query_builder is not None:
-        query_builder: QueryBuilder = configuration.query_builder(
-            configuration=configuration,
-            metadata=metadata,
-            dataset_specification=dataset_specification)
-        query,parameters = query_builder.create_query()
-        return [query, parameters]
-    else:
-        raise NotImplementedError
+    query, parameters = _create_query_builder(
+        configuration, dataset_specification, metadata).create_query()
+    return [query, parameters]
+
+
+def build_totals_query(
+        configuration: Configuration,
+        dataset_specification: DatasetSpecification,
+        metadata: Metadata | None = None,
+        measure: Measure | None = None) -> list:
+    """
+    Builds the query for the total of a measure, or for the row count when
+    no measure is given
+    """
+    logger.info("Building totals query")
+    query, parameters = _create_query_builder(
+        configuration, dataset_specification, metadata).create_totals_query(measure=measure)
+    return [query, parameters]
 
 def get_formatted_query(query, params):
     """

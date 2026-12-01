@@ -17,11 +17,11 @@ AWS_REGION = os.environ.get('AWS_REGION')
 
 
 class MockHook:
-    def __init__(self, extractor: AthenaDataExtractor):
-        self.extractor = extractor
+    def __init__(self, configuration: AthenaConfiguration):
+        self.configuration = configuration
 
     def get_conn(self):
-        return self.extractor.get_connection()
+        return self.configuration.query_executor.connect(streaming=False)
 
 
 def get_test_conf():
@@ -170,7 +170,7 @@ def test_athena_validate():
         metadata=metadata,
         dataset_specification=dataset_specification
     )
-    mock_hook = MockHook(extractor)
+    mock_hook = MockHook(cfg)
     cfg_validator = copy(cfg)
     cfg_validator.hook = mock_hook
     validator = SqlValidator(

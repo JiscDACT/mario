@@ -10,6 +10,7 @@ from mario.extract.configuration import Configuration
 from mario.extract.csv import CsvExtractor
 from mario.extract.options import CsvOptions
 from mario.extract.query_builder import build_query
+from mario.extract.query_execution import ConnectionQueryExecutor
 from mario.extract.sql import SqlExtractor
 from mario.extract.sql_literals import interpolate_sql
 from mario.extract.streaming import StreamingDataExtractor
@@ -17,6 +18,33 @@ from mario.mapping import Mapping, rewrite_csv_header_with_mapping
 from mario.utils import gzip_file
 
 logger = logging.getLogger(__name__)
+
+
+class AthenaQueryExecutor(ConnectionQueryExecutor):
+    """
+    PyAthena provides a DBAPI connection compatible with pandas.read_sql().
+    The configuration is read when connecting, so it can be completed after
+    the executor is created.
+    """
+
+    def __init__(self, configuration: "AthenaConfiguration"):
+        self.configuration = configuration
+
+    def connect(self, streaming):
+        cfg = self.configuration
+
+        if cfg.hook:
+            # If the user provided a hook, delegate to it
+            # See: https://airflow.apache.org/docs/apache-airflow-providers-amazon/stable/_api/airflow/providers/amazon/aws/hooks/athena_sql/index.html
+            return cfg.hook.get_conn()
+
+        return connect(
+            s3_staging_dir=cfg.aws_s3_staging_dir,
+            region_name=cfg.aws_region_name,
+            work_group=cfg.aws_athena_workgroup,
+            schema_name=cfg.schema,
+            catalog_name=cfg.catalog
+        )
 
 
 class AthenaConfiguration(Configuration):
@@ -31,12 +59,14 @@ class AthenaConfiguration(Configuration):
         self.aws_athena_workgroup = 'primary'
         self.catalog = 'awsdatacatalog'
         self.query_format = 'snake_case'
+        self.query_executor = AthenaQueryExecutor(self)
 
 
 class AthenaDataExtractor(StreamingDataExtractor):
     """
     Streaming extractor using Athena + PyAthena.
-    Extends StreamingDataExtractor; only get_connection() is Athena-specific.
+    Extends StreamingDataExtractor; the Athena-specific parts are the
+    AthenaQueryExecutor and the awswrangler export to CSV.
     """
 
     def __init__(self, configuration: AthenaConfiguration, dataset_specification, metadata):
@@ -56,26 +86,6 @@ class AthenaDataExtractor(StreamingDataExtractor):
             extractor=extractor
         )
         self.configuration = configuration
-
-    def get_connection(self):
-        """
-        PyAthena provides a DBAPI connection compatible with pandas.read_sql().
-        """
-        cfg = self.configuration
-
-        if cfg.hook:
-            # If the user provided a hook, delegate to it
-            # See: https://airflow.apache.org/docs/apache-airflow-providers-amazon/stable/_api/airflow/providers/amazon/aws/hooks/athena_sql/index.html
-            return cfg.hook.get_conn()
-
-        # Expect these in configuration:
-        return connect(
-            s3_staging_dir=cfg.aws_s3_staging_dir,
-            region_name=cfg.aws_region_name,
-            work_group=cfg.aws_athena_workgroup,
-            schema_name=cfg.schema,
-            catalog_name=cfg.catalog
-        )
 
     def run_query(self) -> str:
         """
