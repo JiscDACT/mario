@@ -35,7 +35,9 @@ class LogicalDataType(Enum):
     def infer_logical_type(dtype: str) -> LogicalDataType:
         dtype = str(dtype).lower()
 
-        if dtype in {"string", "category", "object"}:
+        if dtype in {"str", "string", "category", "object"} or dtype.startswith(
+            ("string[", "large_string[")
+        ):
             return LogicalDataType.STRING
 
         if dtype == "int32":
@@ -47,7 +49,7 @@ class LogicalDataType(Enum):
         if dtype in {"float64", "double[pyarrow]"}:
             return LogicalDataType.DOUBLE
 
-        if dtype == "boolean":
+        if dtype in {"boolean", "bool", "bool[pyarrow]"}:
             return LogicalDataType.BOOLEAN
 
         if dtype.startswith("datetime64"):

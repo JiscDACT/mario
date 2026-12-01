@@ -265,3 +265,22 @@ def test_enforce_schema_ignores_missing_columns():
     assert "missing" not in result.columns
 
 
+@pytest.mark.parametrize(
+    "series, expected",
+    [
+        (pd.Series(["a", "b"]), LogicalDataType.STRING),
+        (pd.Series(["a", "b"], dtype="object"), LogicalDataType.STRING),
+        (pd.Series(["a", "b"], dtype="string"), LogicalDataType.STRING),
+        (pd.Series(["a", "b"], dtype="category"), LogicalDataType.STRING),
+        (pd.Series([1, 2], dtype="Int32"), LogicalDataType.INT),
+        (pd.Series([1, 2]), LogicalDataType.BIGINT),
+        (pd.Series([1.5, 2.5]), LogicalDataType.DOUBLE),
+        (pd.Series([True, False]), LogicalDataType.BOOLEAN),
+        (pd.Series([True, False], dtype="boolean"), LogicalDataType.BOOLEAN),
+        (pd.Series(pd.to_datetime(["2024-01-01"])), LogicalDataType.DATETIME),
+    ],
+)
+def test_infer_logical_type_from_pandas_dtype(series, expected):
+    assert LogicalDataType.infer_logical_type(series.dtype) == expected
+
+

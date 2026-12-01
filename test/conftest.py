@@ -65,9 +65,10 @@ def _start_database():
 
     with engine.begin() as connection:
         connection.execute(text("CREATE SCHEMA dev"))
-    pd.read_csv(ORDERS_PATH, encoding="utf-8-sig").to_sql(
-        "superstore", engine, schema="dev", index=False
-    )
+    orders = pd.read_csv(ORDERS_PATH, encoding="utf-8-sig")
+    for column in ("Order Date", "Ship Date"):
+        orders[column] = pd.to_datetime(orders[column], format="%d/%m/%Y")
+    orders.to_sql("superstore", engine, schema="dev", index=False)
     engine.dispose()
     return connection_string
 
