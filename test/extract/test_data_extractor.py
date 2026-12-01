@@ -145,7 +145,7 @@ def test_stream_sql_to_csv_with_validation():
             extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
 
 
-def test_stream_sql_to_csv_with_minimisation():
+def test_stream_sql_to_csv_only_returns_dataset_items():
     # Skip this test if we don't have a connection string
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
@@ -165,9 +165,15 @@ def test_stream_sql_to_csv_with_minimisation():
         configuration=configuration
     )
     with tempfile.NamedTemporaryFile(suffix='.csv') as file:
-        extractor.stream_sql_to_csv(file_path=file.name, validate=False, minimise=True, chunk_size=1000)
+        extractor.stream_sql_to_csv(file_path=file.name, validate=False, chunk_size=1000)
         df = pd.read_csv(file.name)
     assert 'Ship Mode' not in df.columns
+    # Calculated fields have no physical column to select
+    expected = {
+        name for name in dataset.get_item_names()
+        if not METADATA.get_metadata(name).get_property('formula')
+    }
+    assert set(df.columns) == expected
 
 
 def test_column_mapping():

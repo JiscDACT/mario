@@ -88,7 +88,19 @@ class ViewBasedQueryBuilder(QueryBuilder):
         assert self.configuration.view
         assert self.configuration.schema
 
-        _sql = 'SELECT * FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+        # Only select the items in the dataset specification (not constraint-only columns)
+        columns = []
+        for item in self.dataset_specification.items:
+            name = item.name if isinstance(item, Measure) else item
+            meta = self.metadata.get_metadata(name)
+            if meta is not None and meta.get_property('formula'):
+                continue
+            columns.append('"' + self.mapping.as_physical[name].replace('"', '""') + '"')
+
+        if not columns:
+            raise ValueError("Dataset specification has no items to select")
+
+        _sql = 'SELECT ' + ', '.join(columns) + ' FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
         _params = []
         return [_sql, _params]
 

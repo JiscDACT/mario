@@ -139,7 +139,6 @@ def test_athena_save_data_as_csv():
 
     extractor.save_data_as_csv(
         file_path='output/test_athena/test.csv',
-        minimise=False,
         compress_using_gzip=False,
         do_not_modify_source=True
     )
@@ -203,7 +202,6 @@ def test_athena_save_data_as_csv_with_gzip():
 
     extractor.save_data_as_csv(
         file_path='output/test_athena/test.csv',
-        minimise=False,
         compress_using_gzip=True,
         do_not_modify_source=True
     )
@@ -246,7 +244,6 @@ def test_athena_with_constraints():
 
     extractor.save_data_as_csv(
         file_path='output/test_athena_with_constraints/test.csv',
-        minimise=False,
         compress_using_gzip=False,
         do_not_modify_source=True
     )
@@ -290,7 +287,6 @@ def test_athena_with_constraints_and_apostrophes():
 
     extractor.save_data_as_csv(
         file_path='output/test_athena_with_constraints_and_apostrophes/test.csv',
-        minimise=False,
         compress_using_gzip=False,
         do_not_modify_source=True
     )

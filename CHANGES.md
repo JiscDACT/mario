@@ -10,7 +10,7 @@ on supporting the common standards for configuration-driven data pipelines and s
 ## Improved
 * Core models: DatasetSpecification, Metadata and Manifests are mapped to current standards, and also include full validation support
 * Extractor classes: The refactored DataExtractor has a more logical structure, making it easier to add more data sources
-* Consistent extraction behaviour: All extractors apply row constraints and column minimisation, not just SQL-based ones
+* Consistent extraction behaviour: All extractors apply row constraints and only return the items in the dataset specification, not just SQL-based ones. There is no `minimise` option; `ViewBasedQueryBuilder` now selects only those items instead of `SELECT *`
 * Testing: More comprehensive test coverage
 * Better data type management: All data type handling is now in one module
 

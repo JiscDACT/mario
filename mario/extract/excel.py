@@ -85,7 +85,6 @@ class ExcelBuilder:
             raise ValueError("Validation error")
 
         df: DataFrame = self.data_extractor.get_data_frame(
-            minimise=self.options.minimise,
             include_row_numbers=self.options.include_row_numbers
         )
 

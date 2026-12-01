@@ -1,3 +1,5 @@
+import pytest
+
 from mario.extract.data_extractor import Configuration
 from mario.extract.query_builder import (
     SubsetQueryBuilder,
@@ -11,6 +13,8 @@ from mario.metadata import Item, Metadata
 
 def test_query_builder():
     dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions.append('fruit')
+    dataset_specification.measures.append(Measure('volume'))
 
     metadata = Metadata()
 
@@ -25,7 +29,22 @@ def test_query_builder():
     )
 
     query = query_builder.create_query()
-    assert query[0] == 'SELECT * FROM "dbo"."v_extract_test"'
+    assert query[0] == 'SELECT "fruit", "volume" FROM "dbo"."v_extract_test"'
+
+
+def test_query_builder_requires_items():
+    configuration = Configuration()
+    configuration.schema = 'dbo'
+    configuration.view = 'v_extract_test'
+
+    query_builder = ViewBasedQueryBuilder(
+        dataset_specification=DatasetSpecification(),
+        metadata=Metadata(),
+        configuration=configuration
+    )
+
+    with pytest.raises(ValueError):
+        query_builder.create_query()
 
 
 def test_subset_query_builder():
