@@ -299,7 +299,8 @@ def test_all_checks_sql():
         with pytest.raises(ValueError):
             validator.validate_data(check_hierarchies=True, detect_anomalies=False)
 
-        assert len(validator.errors) == 2
+        assert len(validator.errors) == 1
+        assert "Inconsistent hierarchy" in validator.errors[0]
         assert len(validator.warnings) == 7
 
 

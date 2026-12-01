@@ -429,3 +429,106 @@ def test_infer_logical_type_from_pandas_dtype(series, expected):
     assert LogicalDataType.infer_logical_type(series.dtype) == expected
 
 
+@pytest.mark.parametrize(
+    "dtype, expected",
+    [
+        ("int8", LogicalDataType.INT),
+        ("int16", LogicalDataType.INT),
+        ("uint16", LogicalDataType.INT),
+        ("uint32", LogicalDataType.BIGINT),
+        ("uint64", LogicalDataType.BIGINT),
+        ("Int64", LogicalDataType.BIGINT),
+        ("int32[pyarrow]", LogicalDataType.INT),
+        ("int64[pyarrow]", LogicalDataType.BIGINT),
+        ("float32", LogicalDataType.DOUBLE),
+        ("Float64", LogicalDataType.DOUBLE),
+        ("float[pyarrow]", LogicalDataType.DOUBLE),
+        ("decimal128(10, 2)[pyarrow]", LogicalDataType.DECIMAL),
+        ("date32[day][pyarrow]", LogicalDataType.DATE),
+        ("timestamp[ns][pyarrow]", LogicalDataType.DATETIME),
+        ("datetime64[ns, UTC]", LogicalDataType.DATETIME),
+        ("large_string[pyarrow]", LogicalDataType.STRING),
+    ],
+)
+def test_infer_logical_type_from_dtype_name(dtype, expected):
+    assert LogicalDataType.infer_logical_type(dtype) == expected
+
+
+def test_infer_logical_type_unknown():
+    with pytest.raises(ValueError):
+        LogicalDataType.infer_logical_type("complex128")
+
+
+@pytest.mark.parametrize(
+    "sql_type, expected",
+    [
+        ("integer", LogicalDataType.INT),
+        ("smallint", LogicalDataType.INT),
+        ("bigint", LogicalDataType.BIGINT),
+        ("character varying", LogicalDataType.STRING),
+        ("VARCHAR(255)", LogicalDataType.STRING),
+        ("numeric", LogicalDataType.DECIMAL),
+        ("decimal(10,2)", LogicalDataType.DECIMAL),
+        ("double precision", LogicalDataType.DOUBLE),
+        ("boolean", LogicalDataType.BOOLEAN),
+        ("date", LogicalDataType.DATE),
+        ("timestamp without time zone", LogicalDataType.DATETIME),
+        ("timestamp with time zone", LogicalDataType.DATETIME),
+    ],
+)
+def test_infer_sql_type(sql_type, expected):
+    assert LogicalDataType.infer_sql_type(sql_type) == expected
+
+
+def test_infer_sql_type_unknown():
+    with pytest.raises(ValueError):
+        LogicalDataType.infer_sql_type("geometry")
+
+
+def _enforce(values, data_format, **kwargs):
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', data_format)
+    handler = create_type_handler([item], **kwargs)
+    return handler, handler.enforce_schema(pd.DataFrame({"value": values}))
+
+
+def test_date_with_time_component_raises():
+    with pytest.raises(DataConversionError, match="time component"):
+        _enforce(["2024-03-04", "2024-03-05 10:30:00"], "date")
+
+
+def test_date_with_time_component_coerced_to_null():
+    handler, result = _enforce(["2024-03-04", "2024-03-05 10:30:00"], "date", coerce_errors=True)
+    assert result["value"].iloc[0] == pd.Timestamp("2024-03-04")
+    assert pd.isna(result["value"].iloc[1])
+    assert handler.coerced_counts == {"value": 1}
+
+
+def test_date_at_midnight_is_accepted():
+    _, result = _enforce(["2024-03-04 00:00:00", "2024-03-05"], "date")
+    assert list(result["value"]) == [pd.Timestamp("2024-03-04"), pd.Timestamp("2024-03-05")]
+
+
+def test_datetime_keeps_time_component():
+    _, result = _enforce(["2024-03-05 10:30:00"], "datetime")
+    assert result["value"].iloc[0] == pd.Timestamp("2024-03-05 10:30:00")
+
+
+def test_string_longer_than_declared_length_raises():
+    with pytest.raises(DataConversionError, match="declared length of 3"):
+        _enforce(["abc", "abcd"], "string(3)")
+
+
+def test_string_longer_than_declared_length_coerced_to_null():
+    handler, result = _enforce(["abc", "abcd", None], "string(3)", coerce_errors=True)
+    assert result["value"].iloc[0] == "abc"
+    assert pd.isna(result["value"].iloc[1])
+    assert handler.coerced_counts == {"value": 1}
+
+
+def test_string_within_declared_length_is_unchanged():
+    _, result = _enforce(["abc", "é", ""], "string(3)")
+    assert list(result["value"]) == ["abc", "é", ""]
+
+

@@ -134,7 +134,15 @@ class Validator:
         expected_type = self.data_type_handler.get_type_definition(item).data_type
         actual_type = self.__get_column_data_type__(item)
 
+        if actual_type is None:
+            self.warnings.append(f"Validation warning: could not verify the data type of '{item.name}'")
+            return True
+
         if actual_type == expected_type:
+            return True
+
+        # Both are held as floating point in the data frame
+        if {actual_type, expected_type} == {LogicalDataType.DOUBLE, LogicalDataType.DECIMAL}:
             return True
 
         if actual_type in (
@@ -251,7 +259,12 @@ class DataFrameValidator(Validator):
         self.data = data
 
     def __get_column_data_type__(self, item: Item):
-        return LogicalDataType.infer_logical_type(str(self.data[item.name].dtype).lower())
+        dtype = str(self.data[item.name].dtype).lower()
+        try:
+            return LogicalDataType.infer_logical_type(dtype)
+        except ValueError:
+            logger.warning("Unknown data type '%s'", dtype)
+            return None
 
     def __get_column_values__(self, item: Item):
         import pandas as pd
@@ -354,7 +367,7 @@ class SqlValidator(Validator):
                 "Unknown SQL type '%s'",
                 dtype,
             )
-            return dtype
+            return None
 
     def __get_minimum_maximum_values__(self, item:Item):
         import pandas as pd

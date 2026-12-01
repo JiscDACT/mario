@@ -36,49 +36,49 @@ class LogicalDataType(Enum):
 
     @staticmethod
     def infer_logical_type(dtype: str) -> LogicalDataType:
+        """
+        Maps a pandas dtype name (numpy, nullable or pyarrow-backed) to a logical type.
+        Integers up to 32 bits (and unsigned up to 16 bits) are INT; larger are BIGINT.
+        """
         dtype = str(dtype).lower()
 
         if dtype in {"str", "string", "category", "object"} or dtype.startswith(
-            ("string[", "large_string[")
+            ("string[", "large_string", "large_utf8")
         ):
             return LogicalDataType.STRING
 
-        if dtype == "int32":
-            return LogicalDataType.INT
-
-        if dtype == "int64":
-            return LogicalDataType.BIGINT
+        integer = re.fullmatch(r"(u?)int(\d+)(\[pyarrow\])?", dtype)
+        if integer:
+            unsigned, bits = integer.group(1) == "u", int(integer.group(2))
+            return LogicalDataType.INT if bits < (32 if unsigned else 33) else LogicalDataType.BIGINT
 
         if dtype.startswith("decimal"):
             return LogicalDataType.DECIMAL
 
-        if dtype in {"float64", "double[pyarrow]"}:
+        if re.fullmatch(r"float(16|32|64)?(\[pyarrow\])?|double(\[pyarrow\])?|halffloat(\[pyarrow\])?", dtype):
             return LogicalDataType.DOUBLE
 
         if dtype in {"boolean", "bool", "bool[pyarrow]"}:
             return LogicalDataType.BOOLEAN
 
-        if dtype.startswith("datetime64"):
+        if dtype.startswith("date32") or dtype.startswith("date64"):
+            return LogicalDataType.DATE
+
+        if dtype.startswith(("datetime64", "timestamp")):
             return LogicalDataType.DATETIME
 
         raise ValueError(f"Could not infer type from {dtype}")
 
     @staticmethod
     def infer_sql_type(dtype: str) -> LogicalDataType:
-        dtype = str(dtype).lower()
+        """
+        Maps a SQL type name (as reported by information_schema, Athena or
+        Trino, with any length or precision ignored) to a logical type.
+        """
+        dtype = " ".join(re.sub(r"\(.*?\)", "", str(dtype).lower()).split())
 
-        if dtype in ['tinyint', 'int']:
-            return LogicalDataType.INT
-        if dtype == "bigint":
-            return LogicalDataType.BIGINT
-        if dtype in ['char', 'varchar', 'nvarchar', 'varbinary', 'text']:
-            return LogicalDataType.STRING
-        if dtype in ['real', 'decimal', 'double precision']:
-            return LogicalDataType.DOUBLE
-        if dtype in ['date']:
-            return LogicalDataType.DATE
-        if dtype in ['datetime']:
-            return LogicalDataType.DATETIME
+        if dtype in SQL_TYPE_NAMES:
+            return SQL_TYPE_NAMES[dtype]
 
         raise ValueError(f"Could not infer type from {dtype}")
 
@@ -138,6 +138,23 @@ SQL_TYPES = {
     LogicalDataType.DATE: "DATE",
     LogicalDataType.DATETIME: "TIMESTAMP",
     LogicalDataType.VARBINARY: "VARBINARY",
+}
+
+SQL_TYPE_NAMES = {
+    **dict.fromkeys(["tinyint", "smallint", "int", "integer", "int2", "int4", "mediumint"], LogicalDataType.INT),
+    **dict.fromkeys(["bigint", "int8"], LogicalDataType.BIGINT),
+    **dict.fromkeys(
+        ["char", "character", "bpchar", "nchar", "varchar", "nvarchar", "character varying",
+         "varbinary", "text", "string"],
+        LogicalDataType.STRING),
+    **dict.fromkeys(["real", "float", "float4", "float8", "double", "double precision"], LogicalDataType.DOUBLE),
+    **dict.fromkeys(["decimal", "numeric"], LogicalDataType.DECIMAL),
+    **dict.fromkeys(["boolean", "bool"], LogicalDataType.BOOLEAN),
+    "date": LogicalDataType.DATE,
+    **dict.fromkeys(
+        ["datetime", "datetime2", "timestamp", "timestamptz", "timestamp without time zone",
+         "timestamp with time zone"],
+        LogicalDataType.DATETIME),
 }
 
 INTEGER_TYPES = {
@@ -215,14 +232,30 @@ class DataTypeHandler:
                     LogicalDataType.DATE,
                     LogicalDataType.DATETIME,
             ):
-                df[col] = self._to_datetime(col, original, type_definition)
+                converted = self._to_datetime(col, original, type_definition)
+                if data_type == LogicalDataType.DATE:
+                    converted = self._to_date(col, converted)
+                df[col] = converted
 
             else:
-                df[col] = original.astype("string")
+                converted = original.astype("string")
+                if data_type == LogicalDataType.STRING and type_definition.length is not None:
+                    too_long = converted.str.len() > type_definition.length
+                    self._check(col, converted, too_long.fillna(False).astype(bool),
+                                reason=f"exceed the declared length of {type_definition.length}")
+                    converted = converted.mask(too_long.fillna(False).astype(bool))
+                df[col] = converted
 
         return df
 
-    def _check(self, col: str, original: pd.Series, failed: pd.Series):
+    def _to_date(self, col: str, converted: pd.Series):
+        """A date has no time of day: values with one are errors, the rest are set to midnight"""
+        has_time = (converted != converted.dt.normalize()).fillna(False).astype(bool)
+        self._check(col, converted, has_time, reason="have a time component but the column is a date")
+        return converted.mask(has_time).dt.normalize()
+
+    def _check(self, col: str, original: pd.Series, failed: pd.Series,
+               reason: str = "cannot be converted to its declared type"):
         """
         Handles values that were present in the source but could not be converted
         """
@@ -233,13 +266,12 @@ class DataTypeHandler:
         if not self.coerce_errors:
             samples = list(original[failed].astype(str).unique()[:5])
             raise DataConversionError(
-                f"Column '{col}' has {count} value(s) that cannot be converted "
-                f"to its declared type, e.g. {samples}. Set coerce_errors=True "
-                f"on the Configuration to convert them to nulls instead."
+                f"Column '{col}' has {count} value(s) that {reason}, e.g. {samples}. "
+                f"Set coerce_errors=True on the Configuration to convert them to nulls instead."
             )
         logger.warning(
-            "Column '%s': %d value(s) could not be converted and were set to null",
-            col, count
+            "Column '%s': %d value(s) %s and were set to null",
+            col, count, reason
         )
         self.coerced_counts[col] = count
 
