@@ -14,6 +14,7 @@ on supporting the common standards for configuration-driven data pipelines and s
 * Testing: More comprehensive test coverage
 * Better data type management: All data type handling is now in one module
 * Dates: `date` and `datetime` formats are read day-first (DD-MM-YY), except year-first ISO values (`2024-03-04`). Override with an explicit format, e.g. `date (MM-DD-YYYY)` or `datetime (DD/MM/YYYY HH:mm:ss)` (`MM` month, `mm` minute). Values that don't match raise `DataConversionError`, including mixed timezone offsets
+* Missing columns: CSV extraction raises `MissingColumnsError` if an item in the dataset specification (including constraint items, excluding calculated measures) is not in the data. Header names are normalised first (whitespace, case and punctuation, so ` Academic Year ` matches `academic_year`), and the column is then typed correctly instead of being skipped
 * No silent coercion: values that cannot be converted to the type in the metadata (numbers, integers, booleans, dates, decimals) now raise `DataConversionError` naming the column and sample values. Set `Configuration(coerce_errors=True)` to convert them to nulls instead, with a warning giving the count per column. `decimal(p,s)` columns are loaded exactly (Arrow `decimal128`) and checked against their precision and scale. CSV columns with a declared type are read as text and converted only by `DataTypeHandler.enforce_schema`, so leading zeros in string columns and large `bigint` values (even with blanks) are no longer corrupted by pandas type guessing
 
 ## Removed

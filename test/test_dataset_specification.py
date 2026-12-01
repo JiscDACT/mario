@@ -91,6 +91,18 @@ def test_get_item_names_returns_dimensions_and_measures():
     }
 
 
+def test_get_item_names_excludes_calculated_measures_when_requested():
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["Age"]
+    dataset.measures = [
+        Measure("Student Count"),
+        Measure("Double Count", formula="[Student Count] * 2"),
+    ]
+
+    assert dataset.get_item_names() == {"Age", "Student Count", "Double Count"}
+    assert dataset.get_item_names(exclude_calculated=True) == {"Age", "Student Count"}
+
+
 def test_get_item_names_includes_constraints_when_requested():
     dataset = DatasetSpecification()
 

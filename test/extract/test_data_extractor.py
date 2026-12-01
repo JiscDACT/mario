@@ -216,6 +216,32 @@ def test_column_mapping():
     assert 'Region' not in df.columns
 
 
+def test_csv_extractor_maps_constraint_columns_with_snake_case(tmp_path):
+    from mario.dataset_specification import DatasetSpecification
+    from test.helpers import create_item, create_metadata
+
+    metadata = create_metadata([
+        create_item("Academic Year", {"format": "int"}),
+        create_item("Gender", {"format": "string"}),
+        create_item("Count", {"format": "int"}),
+    ])
+    dataset = DatasetSpecification()
+    dataset.dimensions = ["Academic Year"]
+    dataset.measures = [Measure("Count")]
+    dataset.constraints = [Constraint(item="Gender", allowed_values=["F"])]
+    path = tmp_path / "data.csv"
+    path.write_text("academic_year,gender,count\n2024,F,1\n2024,M,2\n")
+
+    df = DataExtractor(
+        configuration=Configuration(file_path=str(path), query_format="snake_case"),
+        dataset_specification=dataset,
+        metadata=metadata,
+    ).get_data_frame()
+
+    assert list(df.columns) == ["Academic Year", "Count"]
+    assert df["Count"].tolist() == [1]
+
+
 def test_csv_totals():
     configuration = Configuration(
         file_path=ORDERS_PATH

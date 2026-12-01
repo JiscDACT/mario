@@ -404,4 +404,4 @@ def test_load_csv_raises_when_constraint_column_missing():
         )
 
     assert "gender" in str(exc_info.value)
-    assert "column not found" in str(exc_info.value)
+    assert "missing from the data" in str(exc_info.value)

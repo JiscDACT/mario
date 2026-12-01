@@ -74,7 +74,7 @@ class DataExtractor:
         self._total = 0
         self.mapping = FieldMapping(
             query_format=configuration.query_format,
-            items=dataset_specification.get_item_names(),
+            items=dataset_specification.get_item_names(include_constraints=True),
             metadata=metadata
         )
 

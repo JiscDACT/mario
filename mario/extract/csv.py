@@ -8,6 +8,7 @@ from mario.dataset_specification import DatasetSpecification
 from mario.extract.data_extractor import Extractor
 from mario.mapping import FieldMapping
 from mario.metadata import Metadata
+from mario.utils import to_snake_case
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,51 @@ def apply_constraints(
         ]
     return df
 
+class MissingColumnsError(ValueError):
+    """Raised when columns declared in the dataset specification are not in the data"""
+
+
+def _read_header(filepath_or_buffer):
+    """Reads the header row, leaving a buffer ready to be read from the start again"""
+    if hasattr(filepath_or_buffer, "seek"):
+        position = filepath_or_buffer.tell()
+        header = list(pd.read_csv(filepath_or_buffer, nrows=0).columns)
+        filepath_or_buffer.seek(position)
+        return header
+    return list(pd.read_csv(filepath_or_buffer, nrows=0).columns)
+
+
+def resolve_columns(header: list[str], required: list[str], declared) -> dict[str, str]:
+    """
+    Matches the columns the dataset specification expects to the CSV header.
+    Exact names win; otherwise a header is accepted if it is the only one that
+    matches once whitespace, case and punctuation are normalised (so ' Academic Year '
+    matches 'academic_year'). Returns a mapping of header name to expected name, and
+    raises MissingColumnsError if a required column still cannot be found.
+    """
+    wanted = list(dict.fromkeys([*required, *declared]))
+    renames = {}
+    for name in wanted:
+        if name in header:
+            continue
+        key = to_snake_case(name)
+        candidates = [
+            h for h in header
+            if to_snake_case(h) == key and h not in wanted and h not in renames
+        ]
+        if len(candidates) == 1:
+            renames[candidates[0]] = name
+
+    found = set(header) | set(renames.values())
+    missing = [name for name in required if name not in found]
+    if missing:
+        raise MissingColumnsError(
+            f"Columns declared in the dataset specification are missing from the data: "
+            f"{missing}. Columns found: {header}"
+        )
+    return renames
+
+
 def load_csv_with_types(
         filepath_or_buffer,
         data_type_handler: DataTypeHandler
@@ -57,18 +103,29 @@ def load_csv_with_types(
     Every column with a declared type is read as text, so that pandas never
     guesses a type (which can lose leading zeros or precision); the conversion
     is done in one place, DataTypeHandler.enforce_schema.
+    Raises MissingColumnsError if the data lacks a column that the dataset
+    specification declares, after normalising the header names.
     :param data_type_handler:
     :param filepath_or_buffer: filepath or buffer to load
     :return: DataFrame
     """
+    declared = data_type_handler.get_type_definitions()
+    required = data_type_handler.dataset_specification.get_item_names(
+        include_constraints=True, exclude_calculated=True
+    )
+    if data_type_handler.mapping:
+        required = {data_type_handler.mapping.map_item(n) for n in required}
+    header = _read_header(filepath_or_buffer)
+    renames = resolve_columns(header, sorted(required), declared)
     text_dtype_map = {
-        col: "string" for col in data_type_handler.get_type_definitions()
+        col: "string" for col in header if renames.get(col, col) in declared
     }
 
     df = pd.read_csv(
         filepath_or_buffer,
         dtype=text_dtype_map or None,
     )
+    df = df.rename(columns=renames)
 
     return data_type_handler.enforce_schema(df)
 
