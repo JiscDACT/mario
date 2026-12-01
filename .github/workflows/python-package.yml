@@ -38,3 +38,10 @@ jobs:
     - name: Test with pytest
       run: |
         pytest
+    - name: Smoke test clean install
+      run: |
+        python -m venv /tmp/smoke
+        /tmp/smoke/bin/pip install .
+        cd /tmp
+        # athena needs the optional Athena extra
+        /tmp/smoke/bin/python -c "import importlib, pkgutil, mario; [importlib.import_module(m.name) for m in pkgutil.walk_packages(mario.__path__, 'mario.') if m.name != 'mario.extract.athena']"
