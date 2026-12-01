@@ -1,5 +1,5 @@
 import pyarrow.parquet as pq
-from extract.csv import apply_constraints, minimise_df
+from mario.extract.csv import apply_constraints, minimise_df
 from pandas import DataFrame
 
 from mario.extract.data_extractor import Extractor

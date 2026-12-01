@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 class SqlExtractor(Extractor):
 
     def extract(self) -> pd.DataFrame:
-        from extract.query_builder import build_query
+        from mario.extract.query_builder import build_query
 
         logger.info("Executing query")
         query = build_query(

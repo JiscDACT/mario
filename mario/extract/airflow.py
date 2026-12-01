@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 class AirflowExtractor(Extractor):
     def extract(self):
-        from extract.query_builder import build_query
+        from mario.extract.query_builder import build_query
 
         query = build_query(
             configuration=self.configuration,

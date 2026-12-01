@@ -1,8 +1,8 @@
 import os
 
 import pytest
-from extract.data_extractor import Configuration, DataExtractor
-from extract.query_builder import SubsetQueryBuilder
+from mario.extract.data_extractor import Configuration, DataExtractor
+from mario.extract.query_builder import SubsetQueryBuilder
 
 from mario.dataset_specification import Constraint, dataset_specification_from_json
 from mario.metadata import metadata_from_json

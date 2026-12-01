@@ -1,7 +1,7 @@
 import logging
 
 import pandas as pd
-from extract.options import CsvOptions, OutputOptions
+from mario.extract.options import CsvOptions, OutputOptions
 
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.configuration import Configuration
@@ -35,7 +35,7 @@ class StreamingDataExtractor(DataExtractor):
         logger.info("Building query")
         self._query = ''
         if self.configuration.query_builder is not None:
-            from extract.query_builder import QueryBuilder
+            from mario.extract.query_builder import QueryBuilder
             query_builder: QueryBuilder = self.configuration.query_builder(
                 configuration=self.configuration,
                 metadata=self.metadata,
@@ -72,7 +72,7 @@ class StreamingDataExtractor(DataExtractor):
 
     def _get_measure_total(self, measure: Measure | None):
         if self.configuration.query_builder is not None:
-            from extract.query_builder import QueryBuilder
+            from mario.extract.query_builder import QueryBuilder
             logger.info("Building totals query")
             query_builder: QueryBuilder = self.configuration.query_builder(
                 configuration=self.configuration,
@@ -131,7 +131,7 @@ class StreamingDataExtractor(DataExtractor):
         writer.close()
 
     def stream_sql_query_to_csv(self, file_path, query, connection, **kwargs):
-        from extract.query_builder import get_formatted_query
+        from mario.extract.query_builder import get_formatted_query
         options = CsvOptions(**kwargs)
         if options.compress_using_gzip:
             compression_options = {"method": 'gzip'}
@@ -215,7 +215,7 @@ class PartitioningExtractor(StreamingDataExtractor):
             raise ValueError("Partition not found in constraints")
 
         if self.configuration.query_builder is not None:
-            from extract.query_builder import QueryBuilder
+            from mario.extract.query_builder import QueryBuilder
             query_builder: QueryBuilder = self.configuration.query_builder(
                 configuration=self.configuration,
                 metadata=self.metadata,

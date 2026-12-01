@@ -3,11 +3,11 @@ from unittest.mock import Mock
 
 import pandas as pd
 import pytest
-from dataset_specification import Constraint, DatasetSpecification
-from extract.csv import load_csv
-from mapping import FieldMapping
+from mario.dataset_specification import Constraint, DatasetSpecification
+from mario.extract.csv import load_csv
+from mario.mapping import FieldMapping
 
-from test.extract.test_extract_csv import create_item, create_metadata
+from test.helpers import create_item, create_metadata
 
 
 class DummyMapping(FieldMapping):

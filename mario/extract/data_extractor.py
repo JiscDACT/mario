@@ -163,7 +163,7 @@ class DataExtractor:
         :param file_path: the path to save the query to
         :param formatted: whether to format parameters inline; defaults to False
         """
-        from extract.query_builder import build_query, get_formatted_query
+        from mario.extract.query_builder import build_query, get_formatted_query
 
         if self._query is None:
             self._query = build_query(

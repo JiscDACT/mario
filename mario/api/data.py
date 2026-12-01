@@ -5,9 +5,9 @@ from io import StringIO
 
 import pandas as pd
 import requests
-from extract.csv import load_csv
-from extract.data_extractor import Extractor
-from metadata import Metadata
+from mario.extract.csv import load_csv
+from mario.extract.data_extractor import Extractor
+from mario.metadata import Metadata
 
 from mario.api.aws import get_auth
 from mario.api.metadata import MetadataAPI

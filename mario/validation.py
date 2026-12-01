@@ -1,9 +1,9 @@
 import logging
 
-import metadata
-from extract.data_extractor import Configuration
-from mapping import FieldMapping
-from metadata import Item
+from mario import metadata
+from mario.extract.data_extractor import Configuration
+from mario.mapping import FieldMapping
+from mario.metadata import Item
 
 from mario.data_types import (
     LogicalDataType,

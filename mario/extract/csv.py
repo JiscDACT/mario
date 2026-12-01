@@ -1,7 +1,8 @@
 import logging
 
 import pandas as pd
-from data_types import (
+
+from mario.data_types import (
     LogicalDataType,
     DataTypeHandler,
 )

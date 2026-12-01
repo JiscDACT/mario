@@ -1,9 +1,9 @@
 # ============================================================================
 # Test helpers
 # ============================================================================
-from data_types import DataTypeHandler
-from dataset_specification import DatasetSpecification
-from metadata import Item, Metadata
+from mario.data_types import DataTypeHandler
+from mario.dataset_specification import DatasetSpecification
+from mario.metadata import Item, Metadata
 
 
 def create_type_handler(items:list[Item]):

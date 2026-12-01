@@ -1,8 +1,8 @@
 import logging
 
 import pandas as pd
-from extract.data_extractor import DataExtractor
-from extract.options import ExcelOptions
+from mario.extract.data_extractor import DataExtractor
+from mario.extract.options import ExcelOptions
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from pandas import DataFrame

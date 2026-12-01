@@ -1,5 +1,5 @@
-from extract.data_extractor import Configuration
-from extract.query_builder import QueryBuilder
+from mario.extract.data_extractor import Configuration
+from mario.extract.query_builder import QueryBuilder
 
 from mario.dataset_specification import DatasetSpecification
 from mario.metadata import Metadata

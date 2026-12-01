@@ -5,10 +5,10 @@ from copy import copy
 
 import pandas as pd
 import pytest
-from extract.csv import CsvExtractor
-from extract.data_extractor import Configuration, DataExtractor, DataFrameSource
-from extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
-from extract.streaming import PartitioningExtractor, StreamingDataExtractor
+from mario.extract.csv import CsvExtractor
+from mario.extract.data_extractor import Configuration, DataExtractor, DataFrameSource
+from mario.extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
+from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
 
 from mario.dataset_specification import (
     Constraint,

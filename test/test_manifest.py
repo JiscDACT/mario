@@ -1,5 +1,5 @@
-from dataset_specification import Measure
-from manifest import Manifest, ManifestValidator, manifest_from_dict
+from mario.dataset_specification import Measure
+from mario.manifest import Manifest, ManifestValidator, manifest_from_dict
 
 
 def test_manifest_from_dict_returns_manifest():

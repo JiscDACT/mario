@@ -1,11 +1,11 @@
 import pandas as pd
 import pytest
 
-from data_types import (
+from mario.data_types import (
     LogicalDataType,
     to_bool, DataTypeHandler,
 )
-from dataset_specification import DatasetSpecification, Measure
+from mario.dataset_specification import DatasetSpecification, Measure
 
 from mario.metadata import Item
 

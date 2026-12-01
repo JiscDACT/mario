@@ -1,7 +1,7 @@
 import json
 import logging
 
-from dataset_specification import DatasetSpecification, Measure
+from mario.dataset_specification import DatasetSpecification, Measure
 
 from mario.base import Attribute, MarioBase
 

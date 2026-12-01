@@ -1,7 +1,7 @@
-from dataset_specification import DatasetSpecification
-from extract.configuration import Configuration
-from mapping import FieldMapping
-from metadata import Metadata
+from mario.dataset_specification import DatasetSpecification
+from mario.extract.configuration import Configuration
+from mario.mapping import FieldMapping
+from mario.metadata import Metadata
 
 
 def get_extractor(

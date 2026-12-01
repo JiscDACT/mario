@@ -1,7 +1,7 @@
 import logging
 
-from base import Attribute
-from dataset_specification import (
+from mario.base import Attribute
+from mario.dataset_specification import (
     Constraint,
     DatasetSpecification,
     Measure,

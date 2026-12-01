@@ -2,7 +2,7 @@ import copy
 import os
 
 import pytest
-from extract.data_extractor import Configuration, DataExtractor
+from mario.extract.data_extractor import Configuration, DataExtractor
 
 from mario.dataset_specification import Measure, dataset_specification_from_json
 from mario.metadata import Item, metadata_from_json

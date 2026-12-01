@@ -5,9 +5,9 @@ from enum import Enum
 
 import pandas as pd
 
-from dataset_specification import DatasetSpecification
-from mapping import FieldMapping
-from metadata import Item, Metadata
+from mario.dataset_specification import DatasetSpecification
+from mario.mapping import FieldMapping
+from mario.metadata import Item, Metadata
 
 logger = logging.getLogger(__name__)
 

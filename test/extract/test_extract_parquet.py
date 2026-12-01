@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from extract.configuration import Configuration
+from mario.extract.configuration import Configuration
 
 from mario.dataset_specification import (
     Constraint,

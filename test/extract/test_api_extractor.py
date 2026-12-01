@@ -1,9 +1,9 @@
 import os
 
 import pytest
-from dataset_specification import dataset_specification_from_json
-from extract.configuration import Configuration
-from extract.data_extractor import DataExtractor
+from mario.dataset_specification import dataset_specification_from_json
+from mario.extract.configuration import Configuration
+from mario.extract.data_extractor import DataExtractor
 
 DATASET = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset_api.json'))
 
