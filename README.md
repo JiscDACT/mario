@@ -12,7 +12,7 @@ that shouldn't be here.
 # Installing
 Use pip to install:
 
-`pip install mario-data-pipelines`
+`pip install mario-pipeline-tools`
 
 ...or add to requirements.txt.
 
