@@ -22,5 +22,6 @@ on supporting the common standards for configuration-driven data pipelines and s
 * Type validation: dtype inference covers all integer widths, `float32`, and pyarrow-backed types (including `date32` and `timestamp`). SQL type inference recognises Postgres, Athena and Trino names (`integer`, `character varying`, `numeric`, `timestamp without time zone` and so on), which previously produced false "wrong type" errors in `SqlValidator`. A type that can't be identified now gives a warning instead of an error
 
 ## Removed
+* Row numbering: This was only ever implemented for PostgreSQL streaming
 * Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library
 * Hyper support: We no longer support proprietary .hyper formats

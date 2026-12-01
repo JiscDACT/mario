@@ -11,7 +11,6 @@ class OutputOptions:
         self.validate = kwargs.get('validate', False)
         self.allow_nulls = kwargs.get('allow_nulls', True)
         self.chunk_size = kwargs.get('chunk_size', 100000)
-        self.include_row_numbers = kwargs.get('include_row_numbers', False)
 
         if self.chunk_size <= 0:
             raise ValueError("Chunk size must be a positive integer")
