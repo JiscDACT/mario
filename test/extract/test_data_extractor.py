@@ -424,11 +424,11 @@ def test_partitioning_extractor_streaming():
 
     os.makedirs(path, exist_ok=True)
 
-    extractor.stream_sql_to_csv(
+    result = extractor.stream_sql_to_csv(
         file_path=csv_file,
         compress_using_gzip=True
     )
-
+    assert pd.read_csv(result)['City'].nunique() == 3
 
 
 def test_partitioning_extractor_partition_sql_no_data_in_partition():
@@ -460,11 +460,11 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
 
     os.makedirs(path, exist_ok=True)
 
-    extractor.stream_sql_to_csv(
+    result = extractor.stream_sql_to_csv(
         file_path=csv_file,
         compress_using_gzip=True
     )
-
+    assert pd.read_csv(result)['City'].nunique() == 3
 
 
 def test_streaming_extractor_get_row_count():

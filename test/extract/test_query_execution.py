@@ -15,7 +15,7 @@ from mario.extract.query_execution import (
     fetch_total,
     get_executor,
 )
-from mario.extract.streaming import StreamingDataExtractor
+from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
 from mario.metadata import Item, Metadata
 from test.extract.mocks import FakeQueryExecutor
 
@@ -143,3 +143,35 @@ def test_hook_extraction_returns_logical_names(tmp_path):
     assert isinstance(extractor.extractor, SqlExtractor)
     df = extractor.get_data_frame()
     assert list(df.columns) == ['Fruit Name', 'Volume']
+
+
+def make_partitioner(frames, executor_kwargs=None):
+    spec, metadata = make_spec_and_metadata(constrained=True)
+    spec.constraints[0].allowed_values = ['apple', 'pear']
+    executor = FakeQueryExecutor(frames_per_call=frames, **(executor_kwargs or {}))
+    configuration = Configuration(schema='s', view='v', query_builder=SubsetQueryBuilder,
+                                  query_executor=executor)
+    return PartitioningExtractor(configuration, spec, metadata, partition_column='Fruit Name')
+
+
+def test_partitioned_csv_contains_every_partition(tmp_path):
+    extractor = make_partitioner([
+        pd.DataFrame({'Fruit Name': ['apple'], 'Volume': [1]}),
+        pd.DataFrame({'Fruit Name': ['pear'], 'Volume': [2]}),
+    ])
+    path = tmp_path / "out.csv"
+    extractor.save_data_as_csv(str(path), validate=False)
+    assert path.read_text().splitlines() == ['Fruit Name,Volume', 'apple,1', 'pear,2']
+
+
+def test_partitioned_csv_skips_empty_partitions_and_gzips(tmp_path):
+    extractor = make_partitioner([
+        pd.DataFrame({'Fruit Name': [], 'Volume': []}),
+        pd.DataFrame({'Fruit Name': ['pear'], 'Volume': [2]}),
+        pd.DataFrame({'Fruit Name': ['plum'], 'Volume': [3]}),
+    ])
+    extractor.dataset_specification.constraints[0].allowed_values = ['apple', 'pear', 'plum']
+    result = extractor.stream_sql_to_csv(str(tmp_path / "out.csv"), compress_using_gzip=True,
+                                         validate=False)
+    assert result.endswith('.gz')
+    assert list(pd.read_csv(result)['Fruit Name']) == ['pear', 'plum']

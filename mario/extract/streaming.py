@@ -101,7 +101,11 @@ class StreamingDataExtractor(DataExtractor):
             if writer is not None:
                 writer.close()
 
-    def stream_sql_query_to_csv(self, file_path, query, **kwargs):
+    def stream_sql_query_to_csv(self, file_path, query, append=False, **kwargs) -> bool:
+        """
+        Streams a query to CSV. With append, rows are added to a file that already has a header.
+        Returns True if any rows were written.
+        """
         options = CsvOptions(**kwargs)
         if options.compress_using_gzip:
             compression_options = {"method": 'gzip'}
@@ -109,18 +113,19 @@ class StreamingDataExtractor(DataExtractor):
         else:
             compression_options = None
 
-        mode = 'w'
-        header = True
+        mode = 'a' if append else 'w'
+        header = not append
+        written = False
 
         with execute_query(self.configuration, query, self.mapping, options.chunk_size) as frames:
             for df in frames:
                 if options.validate:
                     self.validate_data(allow_nulls=options.allow_nulls, data=df)
                 df.to_csv(file_path, mode=mode, header=header, index=False, compression=compression_options)
-                if header:
-                    header = False
-                    mode = "a"
-
+                header = False
+                mode = "a"
+                written = True
+        return written
 
     def stream_sql_to_csv(self, file_path, **kwargs):
         """
@@ -192,20 +197,25 @@ class PartitioningExtractor(StreamingDataExtractor):
         raise NotImplementedError()
 
     def save_data_as_csv(self, file_path: str, **kwargs):
-        self.stream_partition_sql_to_csv(file_path=file_path, **kwargs)
+        self.stream_sql_to_csv(file_path=file_path, **kwargs)
 
-    def stream_partition_sql_to_csv(self, file_path, **kwargs):
+    def stream_sql_to_csv(self, file_path, **kwargs):
         """
-        Write From SQL to CSV using streaming. No data is held in memory
-        apart from chunks of rows as they are read.
-        Optionally, data can be validated as it is read.
+        Write From SQL to a single CSV using streaming, running one query per
+        partition value. No data is held in memory apart from chunks of rows as
+        they are read. Optionally, data can be validated as it is read.
         """
+        options = CsvOptions(**kwargs)
+        written = False
         for partition_value in self.__get_partition_values__():
             query = self.__build_query_using_partition__(partition_value=partition_value)
-            self.stream_sql_query_to_csv(
+            written = self.stream_sql_query_to_csv(
                 query=query,
                 file_path=file_path,
+                append=written,
                 **kwargs
-            )
+            ) or written
 
+        if options.compress_using_gzip:
+            file_path = file_path + '.gz'
         return file_path
