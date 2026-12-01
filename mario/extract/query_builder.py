@@ -49,7 +49,7 @@ class QueryBuilder:
         self.configuration = configuration
         self.metadata = metadata
         self.dataset_specification = dataset_specification
-        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.get_item_names(include_constraints=True))
+        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.get_item_names(include_constraints=True), metadata=metadata)
 
     def create_query(self) -> list:
         raise NotImplementedError

@@ -188,7 +188,7 @@ def test_column_mapping():
     metadata = deepcopy(METADATA)
     meta = metadata.get_metadata('Region')
     meta.name = 'Area'
-    meta.set_property('output_name', 'Region')
+    meta.set_property('source_field_name', 'Region')
     assert metadata.get_metadata('Area') is not None
     assert metadata.get_metadata('Region') is None
     assert 'Area' in dataset.dimensions
@@ -212,7 +212,8 @@ def test_column_mapping():
             chunk_size=1000
         )
         df = pd.read_csv(file.name)
-    assert 'Region' in df.columns
+    assert 'Area' in df.columns
+    assert 'Region' not in df.columns
 
 
 def test_csv_totals():
