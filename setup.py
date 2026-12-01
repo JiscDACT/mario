@@ -20,7 +20,11 @@ setup(
         'pandas',
         'pypika',
         'sqlalchemy',
-        'openpyxl'
+        'openpyxl',
+        'pyarrow',
+        'requests',
+        'requests-aws4auth',
+        'boto3'
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
