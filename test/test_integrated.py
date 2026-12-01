@@ -14,8 +14,8 @@ def test_sql_extraction():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Set up local test database, drivers and connection string to run this
-    dataset = dataset_specification_from_json(os.path.join('test', 'test/fixtures/dataset.json'))
-    metadata = metadata_from_json(os.path.join('test', 'test/fixtures/metadata.json'))
+    dataset = dataset_specification_from_json(os.path.join('test', 'fixtures', 'dataset.json'))
+    metadata = metadata_from_json(os.path.join('test', 'fixtures', 'metadata.json'))
     # Add constraints so we test parameter generation
     constraint = Constraint()
     constraint.item = 'Ship Mode'

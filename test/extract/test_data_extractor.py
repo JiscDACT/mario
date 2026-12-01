@@ -1,7 +1,7 @@
 import logging
 import os
 import tempfile
-from copy import copy
+from copy import deepcopy
 
 import pandas as pd
 import pytest
@@ -127,7 +127,7 @@ def test_stream_sql_to_csv_with_validation():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Restrict ship modes so that validation fails
-    metadata = copy(METADATA)
+    metadata = deepcopy(METADATA)
     metadata.get_metadata('Ship Mode').set_property('domain', ["First Class", "Second Class"])
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -140,7 +140,8 @@ def test_stream_sql_to_csv_with_validation():
         metadata=metadata,
         configuration=configuration
     )
-    with tempfile.NamedTemporaryFile(suffix='.csv') and pytest.raises(ValueError) as file:
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
+        with pytest.raises(ValueError):
             extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
 
 
@@ -150,7 +151,7 @@ def test_stream_sql_to_csv_with_minimisation():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Remove ship mode
-    dataset = copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.dimensions.remove('Ship Mode')
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -175,10 +176,10 @@ def test_column_mapping():
         pytest.skip("Skipping SQL test as no database configured")
 
     # Rename 'region' to area
-    dataset = copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.dimensions.remove('Region')
     dataset.dimensions.append('Area')
-    metadata = copy(METADATA)
+    metadata = deepcopy(METADATA)
     meta = metadata.get_metadata('Region')
     meta.name = 'Area'
     meta.set_property('output_name', 'Region')
@@ -224,7 +225,7 @@ def test_csv_totals():
 
 
 def test_csv_total_profit():
-    dataset = copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.measures = [Measure(name='Profit')]
     configuration = Configuration(
         file_path=ORDERS_PATH
@@ -239,7 +240,7 @@ def test_csv_total_profit():
 
 
 def test_csv_total_no_measures():
-    dataset = copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.measures = []
     configuration = Configuration(
         file_path=ORDERS_PATH
@@ -260,8 +261,8 @@ def test_stream_sql_subset_to_csv_with_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = copy(DATASET)
-    dataset.measures = ['Sales', 'Profit']
+    dataset = deepcopy(DATASET)
+    dataset.measures = [Measure('Sales'), Measure('Profit')]
     dataset.dimensions = ['Product Name']
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -288,8 +289,8 @@ def test_stream_sql_view_to_csv_with_total():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = copy(DATASET)
-    dataset.measures = ['Sales']
+    dataset = deepcopy(DATASET)
+    dataset.measures = [Measure('Sales')]
     dataset.dimensions = ['Product Name']
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -310,14 +311,11 @@ def test_stream_sql_view_to_csv_with_total():
     assert round(total, 2) == 2326534.35
 
 
-def test_validate_data_on_streaming_extractor():
+def test_streaming_extractor_has_no_data_frame():
     # Skip this test if we don't have a connection string
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    # Restrict ship modes so that validation fails
-    metadata = copy(METADATA)
-    metadata.get_metadata('Ship Mode').set_property('domain', ["First Class", "Second Class"])
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
         schema="dev",
@@ -326,11 +324,11 @@ def test_validate_data_on_streaming_extractor():
     )
     extractor = StreamingDataExtractor(
         dataset_specification=DATASET,
-        metadata=metadata,
+        metadata=METADATA,
         configuration=configuration
     )
-    with pytest.raises(ValueError):
-        extractor.validate_data(data=extractor.get_data_frame())
+    with pytest.raises(NotImplementedError):
+        extractor.get_data_frame()
 
 
 def test_dataframe_extractor():
@@ -370,7 +368,7 @@ def test_partitioning_extractor():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = copy(DATASET)
+    dataset = deepcopy(DATASET)
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
@@ -387,12 +385,12 @@ def test_partitioning_extractor():
         metadata=METADATA,
         partition_column='City'
     )
-    extractor.__load_from_sql_using_partition__(partition_value='Houston')
+    extractor.__extract_from_sql_using_partition__(partition_value='Houston')
     df = extractor._data
     assert len(df) == 377
 
     extractor._data = None
-    extractor.__load_from_sql__()
+    extractor.__extract_from_sql__()
     df = extractor._data
     assert df['City'].nunique() == 3
 
@@ -405,7 +403,7 @@ def test_partitioning_extractor_streaming():
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield']
-    dataset= copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.constraints.append(constraint)
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -440,7 +438,7 @@ def test_partitioning_extractor_partition_sql_no_data_in_partition():
     constraint = Constraint()
     constraint.item = 'City'
     constraint.allowed_values = ['Houston', 'Laredo', 'Springfield', 'Banana']
-    dataset= copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.constraints.append(constraint)
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -519,7 +517,7 @@ def test_streaming_extractor_get_total():
     total_default = extractor.get_total()
 
     # Explicit measure
-    total_sales = extractor.get_total(measure="Sales")
+    total_sales = extractor.get_total(measure=Measure('Sales'))
 
     assert round(total_default, 6) == round(2326534.3543, 6)
     assert round(total_sales, 6) == round(2326534.3543, 6)
@@ -529,8 +527,8 @@ def test_streaming_extractor_get_total_multiple_measures():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = copy(DATASET)
-    dataset.measures = ['Sales', 'Profit']
+    dataset = deepcopy(DATASET)
+    dataset.measures = [Measure('Sales'), Measure('Profit')]
 
     configuration = Configuration(
         connection_string=os.environ.get('CONNECTION_STRING'),
@@ -548,15 +546,15 @@ def test_streaming_extractor_get_total_multiple_measures():
     with tempfile.NamedTemporaryFile(suffix=".csv") as file:
         extractor.stream_sql_to_csv(file_path=file.name, chunk_size=1000)
 
-    assert round(extractor.get_total(measure="Sales"), 4) == 2326534.3543
-    assert round(extractor.get_total(measure="Profit"), 4) == 292296.8146
+    assert round(extractor.get_total(measure=Measure("Sales")), 4) == 2326534.3543
+    assert round(extractor.get_total(measure=Measure("Profit")), 4) == 292296.8146
 
 
 def test_streaming_extractor_get_total_no_measures():
     if not os.environ.get('CONNECTION_STRING'):
         pytest.skip("Skipping SQL test as no database configured")
 
-    dataset = copy(DATASET)
+    dataset = deepcopy(DATASET)
     dataset.measures = []  # no measures
 
     configuration = Configuration(
@@ -579,4 +577,4 @@ def test_streaming_extractor_get_total_no_measures():
     assert extractor.get_total() == 10194
 
     with pytest.raises(ValueError):
-        extractor.get_total(measure="Sales")
+        extractor.get_total(measure=Measure("Sales"))
