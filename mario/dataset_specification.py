@@ -162,13 +162,15 @@ class DatasetSpecification(MarioBase):
         """
         return self.dimensions + self.measures
 
-    def get_item_names(self, include_constraints: bool = False):
+    def get_item_names(self, include_constraints: bool = False, exclude_calculated: bool = False):
         """
         Returns the names of all items in the dataset specification.
 
         Items include dimensions and measures. When
         include_constraints=True, items referenced by effective
-        constraints are also included.
+        constraints are also included. When exclude_calculated=True,
+        measures with a formula are left out, leaving only the items
+        that must exist in source data.
         """
         items = set()
         items.update(self.dimensions)
@@ -176,6 +178,8 @@ class DatasetSpecification(MarioBase):
         if include_constraints:
             for constraint in self.effective_constraints:
                 items.add(constraint.item)
+        if exclude_calculated:
+            items.difference_update(m.name for m in self.measures if m.formula)
         return items
 
     @property
