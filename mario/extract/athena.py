@@ -44,7 +44,7 @@ class AthenaDataExtractor(StreamingDataExtractor):
     def __init__(self, configuration: AthenaConfiguration, dataset_specification, metadata):
         mapping = FieldMapping(
             query_format=configuration.query_format,
-            items=dataset_specification.get_item_names(),
+            items=dataset_specification.get_item_names(include_constraints=True),
             metadata=metadata
         )
 

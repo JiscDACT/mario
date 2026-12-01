@@ -88,7 +88,11 @@ class DataAPI:
             filepath_or_buffer=StringIO(response.text),
             dataset_specification=dataset,
             metadata=metadata,
-            mapping=FieldMapping('snake_case', dataset.get_item_names())
+            mapping=FieldMapping(
+                'snake_case',
+                dataset.get_item_names(include_constraints=True),
+                metadata=metadata
+            )
         )
 
         log.info(f"Fetched {len(df)!s} rows from data API")
