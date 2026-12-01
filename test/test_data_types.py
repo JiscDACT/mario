@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
+from decimal import Decimal
 
 from mario.data_types import (
+    DataConversionError,
     LogicalDataType,
     to_bool, DataTypeHandler,
 )
@@ -186,9 +188,10 @@ def test_enforce_schema_float():
     item = Item()
     item.name = 'value'
     item.set_property('format', 'float')
-    data_type_handler = create_type_handler([item])
+    data_type_handler = create_type_handler([item], coerce_errors=True)
     result = data_type_handler.enforce_schema(df)
 
+    assert data_type_handler.coerced_counts == {"value": 1}
     assert str(result["value"].dtype) == "float64"
     assert result["value"].iloc[0] == 1.5
     assert result["value"].iloc[1] == 2.5
@@ -200,7 +203,7 @@ def test_enforce_schema_integer():
     item = Item()
     item.name = 'value'
     item.set_property('format', 'int')
-    data_type_handler = create_type_handler([item])
+    data_type_handler = create_type_handler([item], coerce_errors=True)
     result = data_type_handler.enforce_schema(df)
 
     assert str(result["value"].dtype) == "Int32"
@@ -214,7 +217,7 @@ def test_enforce_schema_boolean():
     item = Item()
     item.name = 'flag'
     item.set_property('format', 'boolean')
-    data_type_handler = create_type_handler([item])
+    data_type_handler = create_type_handler([item], coerce_errors=True)
     result = data_type_handler.enforce_schema(df)
     assert str(result["flag"].dtype) == "boolean"
     assert result["flag"].iloc[0] == True
@@ -235,7 +238,7 @@ def test_enforce_schema_datetime():
     item = Item()
     item.name = 'date'
     item.set_property('format', 'datetime')
-    data_type_handler = create_type_handler([item])
+    data_type_handler = create_type_handler([item], coerce_errors=True)
     result = data_type_handler.enforce_schema(df)
 
     assert pd.api.types.is_datetime64_any_dtype(result["date"])
@@ -252,6 +255,64 @@ def test_enforce_schema_string():
     result = data_type_handler.enforce_schema(df)
 
     assert str(result["name"].dtype) == "string"
+
+
+@pytest.mark.parametrize(
+    "fmt, values",
+    [
+        ("float", ["1.5", "bad"]),
+        ("int", ["1", "bad"]),
+        ("int", ["1", "1.5"]),
+        ("int", ["1", "3000000000"]),
+        ("boolean", ["true", "bad"]),
+        ("datetime", ["2024-01-01", "invalid"]),
+        ("decimal(5,2)", ["1.50", "bad"]),
+        ("decimal(5,2)", ["1.505", "1.50"]),
+        ("decimal(5,2)", ["12345.5", "1.50"]),
+    ],
+)
+def test_enforce_schema_fails_on_unconvertible_values(fmt, values):
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', fmt)
+    handler = create_type_handler([item])
+    with pytest.raises(DataConversionError, match="value"):
+        handler.enforce_schema(pd.DataFrame({"value": values}))
+
+
+def test_enforce_schema_nulls_are_not_errors():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'int')
+    handler = create_type_handler([item])
+    result = handler.enforce_schema(pd.DataFrame({"value": ["1", None]}))
+    assert pd.isna(result["value"].iloc[1])
+    assert handler.coerced_counts == {}
+
+
+def test_enforce_schema_decimal_keeps_precision_and_scale():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'decimal(20,4)')
+    handler = create_type_handler([item])
+    result = handler.enforce_schema(
+        pd.DataFrame({"value": ["12345678901234.1234", "0.1", None]})
+    )
+    assert str(result["value"].dtype) == "decimal128(20, 4)[pyarrow]"
+    assert result["value"].iloc[0] == Decimal("12345678901234.1234")
+    assert result["value"].iloc[1] == Decimal("0.1")
+    assert pd.isna(result["value"].iloc[2])
+    assert LogicalDataType.infer_logical_type(result["value"].dtype) == LogicalDataType.DECIMAL
+
+
+def test_enforce_schema_decimal_coerce_counts_bad_values():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'decimal(5,2)')
+    handler = create_type_handler([item], coerce_errors=True)
+    result = handler.enforce_schema(pd.DataFrame({"value": ["1.50", "bad", "1.005"]}))
+    assert handler.coerced_counts == {"value": 2}
+    assert result["value"].isna().tolist() == [False, True, True]
 
 
 def test_enforce_schema_ignores_missing_columns():

@@ -18,7 +18,7 @@ def test_load_csv_with_types_enforces_schema(tmp_path):
     metadata.add_item(create_item("name", {"format": "str"}))
     metadata.add_item(create_item("active", {"format": "boolean"}))
     metadata.add_item(create_item("date", {"format": "date"}))
-    data_type_handler = create_type_handler(metadata.items)
+    data_type_handler = create_type_handler(metadata.items, coerce_errors=True)
 
 
     csv_file.write_text(
@@ -58,6 +58,26 @@ def test_load_csv_with_types_filters_missing_columns(tmp_path):
     assert list(result.columns) == ["id", "name"]
 
 
+def test_load_csv_with_types_keeps_leading_zeros_and_big_integers(tmp_path):
+    csv_file = tmp_path / "test.csv"
+    csv_file.write_text("zip,big,whole\n01234,9007199254740993,3.0\n,,4\n")
+
+    metadata = Metadata()
+    metadata.add_item(create_item("zip", {"format": "string"}))
+    metadata.add_item(create_item("big", {"format": "bigint"}))
+    metadata.add_item(create_item("whole", {"format": "int"}))
+    result = load_csv_with_types(
+        str(csv_file),
+        create_type_handler(metadata.items),
+    )
+
+    assert result["zip"].iloc[0] == "01234"
+    assert pd.isna(result["zip"].iloc[1])
+    assert result["big"].iloc[0] == 9007199254740993
+    assert pd.isna(result["big"].iloc[1])
+    assert result["whole"].tolist() == [3, 4]
+
+
 def test_load_csv_with_types_boolean_conversion(tmp_path):
     csv_file = tmp_path / "test.csv"
 
@@ -67,7 +87,7 @@ def test_load_csv_with_types_boolean_conversion(tmp_path):
 
     metadata = Metadata()
     metadata.add_item(create_item("flag", {"format": "boolean"}))
-    data_type_handler = create_type_handler(metadata.items)
+    data_type_handler = create_type_handler(metadata.items, coerce_errors=True)
     result = load_csv_with_types(
         str(csv_file),
         data_type_handler,

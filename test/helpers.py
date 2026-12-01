@@ -6,7 +6,7 @@ from mario.dataset_specification import DatasetSpecification
 from mario.metadata import Item, Metadata
 
 
-def create_type_handler(items:list[Item]):
+def create_type_handler(items:list[Item], coerce_errors: bool = False):
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions = [item.name for item in items]
     metadata = Metadata()
@@ -15,6 +15,7 @@ def create_type_handler(items:list[Item]):
     data_type_handler = DataTypeHandler(
         metadata=metadata,
         dataset_specification=dataset_specification,
+        coerce_errors=coerce_errors,
     )
     return data_type_handler
 

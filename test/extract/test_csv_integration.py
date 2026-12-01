@@ -4,6 +4,7 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 from mario.dataset_specification import Constraint, DatasetSpecification
+from mario.data_types import DataConversionError
 from mario.extract.csv import load_csv
 from mario.mapping import FieldMapping
 
@@ -129,6 +130,7 @@ def test_load_csv_datetime():
         dataset,
         metadata,
         FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        coerce_errors=True,
     )
 
     assert pd.api.types.is_datetime64_any_dtype(
@@ -138,6 +140,20 @@ def test_load_csv_datetime():
         "2024-01-01"
     )
     assert pd.isna(df["created"].iloc[1])
+
+
+def test_load_csv_datetime_fails_by_default():
+    metadata = create_metadata([create_item("created", {"format": "datetime"})])
+    dataset = DatasetSpecification()
+    dataset.dimensions = ['created']
+
+    with pytest.raises(DataConversionError):
+        load_csv(
+            StringIO("created\n2024-01-01\ninvalid\n"),
+            dataset,
+            metadata,
+            FieldMapping(query_format=None, metadata=metadata, items=dataset.get_item_names(include_constraints=False)),
+        )
 
 
 def test_load_csv_with_mapping():

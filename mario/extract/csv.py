@@ -2,10 +2,7 @@ import logging
 
 import pandas as pd
 
-from mario.data_types import (
-    LogicalDataType,
-    DataTypeHandler,
-)
+from mario.data_types import DataTypeHandler
 
 from mario.dataset_specification import DatasetSpecification
 from mario.extract.data_extractor import Extractor
@@ -22,15 +19,10 @@ class CsvExtractor(Extractor):
             filepath_or_buffer=self.configuration.file_path,
             dataset_specification=self.dataset_specification,
             metadata=self.metadata,
-            mapping=self.mapping
+            mapping=self.mapping,
+            coerce_errors=self.configuration.coerce_errors
         )
 
-
-SAFE_EARLY_TYPES = {
-    LogicalDataType.STRING,
-    LogicalDataType.DOUBLE,
-    LogicalDataType.DECIMAL,
-}
 
 def minimise_df(df: pd.DataFrame, dataset_specification: DatasetSpecification):
     valid_columns = set(
@@ -61,20 +53,21 @@ def load_csv_with_types(
         data_type_handler: DataTypeHandler
 ):
     """
-    Loads a CSV file into a Pandas DataFrame, with type enforcement,
+    Loads a CSV file into a Pandas DataFrame, with type enforcement.
+    Every column with a declared type is read as text, so that pandas never
+    guesses a type (which can lose leading zeros or precision); the conversion
+    is done in one place, DataTypeHandler.enforce_schema.
     :param data_type_handler:
     :param filepath_or_buffer: filepath or buffer to load
     :return: DataFrame
     """
-    safe_dtype_map = {}
-
-    for col, definition in data_type_handler.get_type_definitions().items():
-        if definition in SAFE_EARLY_TYPES:
-            safe_dtype_map[col] = definition.pandas_type
+    text_dtype_map = {
+        col: "string" for col in data_type_handler.get_type_definitions()
+    }
 
     df = pd.read_csv(
         filepath_or_buffer,
-        dtype=safe_dtype_map or None,
+        dtype=text_dtype_map or None,
     )
 
     return data_type_handler.enforce_schema(df)
@@ -83,7 +76,8 @@ def load_csv_with_types(
 def load_csv(filepath_or_buffer,
              dataset_specification: DatasetSpecification,
              metadata: Metadata | None = None,
-             mapping: FieldMapping | None = None):
+             mapping: FieldMapping | None = None,
+             coerce_errors: bool = False):
     """
     Loads a CSV file into a Pandas DataFrame, with type enforcement,
     and maps the returned columns using a mapping if supplied
@@ -91,6 +85,8 @@ def load_csv(filepath_or_buffer,
     :param dataset_specification:
     :param metadata:
     :param mapping:
+    :param coerce_errors: if True, values that cannot be converted become nulls
+    instead of raising a DataConversionError
     :return:
     """
     # Read columns and types from metadata
@@ -98,6 +94,7 @@ def load_csv(filepath_or_buffer,
         dataset_specification=dataset_specification,
         metadata=metadata,
         mapping=mapping,
+        coerce_errors=coerce_errors,
     )
 
     df = load_csv_with_types(
