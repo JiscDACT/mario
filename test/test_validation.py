@@ -53,26 +53,26 @@ def test_nulls():
     assert "Validation error: 'Postal Code' contains NULLs" in validator.errors
 
 def test_missing_column():
+    # The CSV extractor refuses data that lacks a declared column, so validate a
+    # dataframe that is missing one
     dataset = copy.deepcopy(DATASET)
-    dataset.dimensions.append('bigliness')
     metadata = copy.deepcopy(METADATA)
+    extractor = DataExtractor(
+        dataset_specification=dataset,
+        metadata=metadata,
+        configuration=Configuration(file_path=ORDERS_PATH)
+    )
+    data = extractor.get_data_frame()
+
+    dataset.dimensions.append('bigliness')
     item = Item()
     item.name='bigliness'
     metadata.add_item(item)
 
-    configuration = Configuration(
-        file_path=ORDERS_PATH
-    )
-    extractor = DataExtractor(
-        dataset_specification=dataset,
-        metadata=metadata,
-        configuration=configuration
-    )
-
     validator = DataFrameValidator(
         dataset_specification=dataset,
         metadata=metadata,
-        data=extractor.get_data_frame()
+        data=data
     )
 
     with pytest.raises(ValueError):
