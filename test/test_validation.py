@@ -291,17 +291,16 @@ def test_all_checks_sql():
         connection_string=os.environ.get("CONNECTION_STRING")
     )
 
-    validator = SqlValidator(
+    with SqlValidator(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
-    )
+    ) as validator:
+        with pytest.raises(ValueError):
+            validator.validate_data(check_hierarchies=True, detect_anomalies=False)
 
-    with pytest.raises(ValueError):
-        validator.validate_data(check_hierarchies=True, detect_anomalies=False)
-
-    assert len(validator.errors) == 2
-    assert len(validator.warnings) == 7
+        assert len(validator.errors) == 2
+        assert len(validator.warnings) == 7
 
 
 def test_checks_iteratively():

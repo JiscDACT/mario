@@ -310,6 +310,19 @@ class SqlValidator(Validator):
             return item.get_property(metadata.Item.FIELD_NAME)
         return self.mapping.map_item(item.name)
 
+    def close(self):
+        """Closes the connection and disposes of its engine, if it has one."""
+        engine = getattr(self.connection, "engine", None)
+        self.connection.close()
+        if engine is not None:
+            engine.dispose()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        self.close()
+
     def __get_connection__(self, connection_string: str):
         from sqlalchemy import create_engine
         engine = create_engine(connection_string)

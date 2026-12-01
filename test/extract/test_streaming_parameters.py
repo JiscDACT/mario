@@ -1,6 +1,7 @@
 import os
 
 import pandas as pd
+import pytest
 
 from mario.dataset_specification import Constraint, DatasetSpecification, Measure
 from mario.extract.configuration import Configuration
@@ -43,3 +44,27 @@ def test_streaming_applies_query_parameters(tmp_path):
         assert sorted(df["fruit"]) == ["%(fruit0)s", "o'range"]
         assert df["volume"].sum() == 6
     engine.dispose()
+
+
+def test_streaming_closes_connection_on_error(tmp_path):
+    from unittest.mock import MagicMock
+
+    spec = DatasetSpecification()
+    spec.dimensions.append('fruit')
+    spec.measures.append(Measure('volume'))
+    metadata = Metadata()
+    for name in ('fruit', 'volume'):
+        item = Item()
+        item.name = name
+        metadata.add_item(item)
+    configuration = Configuration(schema='s', view='v', query_builder=SubsetQueryBuilder,
+                                  connection_string='postgresql://unused')
+    extractor = StreamingDataExtractor(configuration, spec, metadata)
+    connection = MagicMock(spec=["close"])
+    extractor.get_connection = lambda: connection
+
+    for save in (extractor.stream_sql_to_csv, extractor.stream_sql_to_parquet):
+        connection.reset_mock()
+        with pytest.raises(Exception):
+            save(str(tmp_path / "out"))
+        connection.close.assert_called_once()

@@ -21,7 +21,11 @@ class SqlExtractor(Extractor):
             raise ValueError("No connection string provided")
         from sqlalchemy import create_engine
         engine = create_engine(self.configuration.connection_string)
-        df = pd.read_sql(sql=query[0], con=engine.connect(), params=query[1])
+        try:
+            with engine.connect() as connection:
+                df = pd.read_sql(sql=query[0], con=connection, params=query[1])
+        finally:
+            engine.dispose()
         if self.mapping:
             df = self.mapping.df_to_logical(df)
         return df
