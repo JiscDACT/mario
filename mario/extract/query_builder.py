@@ -1,5 +1,4 @@
 import logging
-from copy import copy
 
 from pypika import Criterion, Parameter, Table
 from pypika import PostgreSQLQuery as Query
@@ -7,6 +6,7 @@ from pypika import functions as fn
 
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.data_extractor import Configuration
+from mario.extract.sql_literals import interpolate_sql
 from mario.mapping import FieldMapping
 from mario.metadata import Metadata
 from mario.utils import to_snake_case
@@ -30,11 +30,12 @@ def build_query(
         raise NotImplementedError
 
 def get_formatted_query(query, params):
-    formatted_query = copy(query)
-    if len(params) > 0:
-        for key, value in params.items():
-            formatted_query = formatted_query.replace(f'%({key})s', f"'{value}'")
-    return formatted_query
+    """
+    Returns the query with its parameters rendered inline as SQL literals, for
+    display or for engines without native parameter binding. Don't execute the
+    result through SQLAlchemy; pass the parameters to the driver instead.
+    """
+    return interpolate_sql(query, params)
 
 
 class QueryBuilder:
@@ -198,6 +199,9 @@ class SubsetQueryBuilder(QueryBuilder):
             if constraint.allowed_values:
                 for i in range(len(constraint.allowed_values)):
                     parameter_name = to_snake_case(column) + str(i)
+                    # Distinct columns can produce the same name (x1 + 0 and x + 10)
+                    while parameter_name in parameters:
+                        parameter_name += "_"
                     # Postgres style.
                     # TODO Probably need some way of identifying which parameter style to apply.
                     parameter = Parameter('%('+parameter_name+')s')

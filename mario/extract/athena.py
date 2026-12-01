@@ -1,8 +1,5 @@
-import datetime
 import logging
-import numbers
 import os
-import re
 import tempfile
 
 import awswrangler as wr
@@ -14,6 +11,7 @@ from mario.extract.csv import CsvExtractor
 from mario.extract.options import CsvOptions
 from mario.extract.query_builder import build_query
 from mario.extract.sql import SqlExtractor
+from mario.extract.sql_literals import interpolate_sql
 from mario.extract.streaming import StreamingDataExtractor
 from mario.mapping import FieldMapping, rewrite_csv_header_with_fieldmapping
 from mario.utils import gzip_file
@@ -97,7 +95,7 @@ class AthenaDataExtractor(StreamingDataExtractor):
             dataset_specification=self.dataset_specification,
             metadata=self.metadata,
         )
-        sql = interpolate_athena_sql(raw_sql, parameters)
+        sql = interpolate_sql(raw_sql, parameters)
         cfg = self.configuration
 
         # 1. Run SQL via Wrangler
@@ -172,56 +170,3 @@ class AthenaDataExtractor(StreamingDataExtractor):
             return gz_path
 
         return file_path
-
-
-ATHENA_PARAM_PATTERN = re.compile(r'%\((?P<name>[a-zA-Z0-9_]+)\)s')
-
-
-def athena_escape_string(value: str) -> str:
-    """
-    Escape a Python string for safe Athena SQL literal usage.
-    Athena uses standard SQL single-quoted strings; internal quotes doubled.
-    """
-    return value.replace("'", "''")
-
-
-def athena_literal(value):
-    """
-    Convert a Python value into an Athena-safe SQL literal.
-    """
-    # None -> NULL
-    if value is None:
-        return "NULL"
-
-    # Boolean -> true/false
-    if isinstance(value, bool):
-        return "true" if value else "false"
-
-    # Number -> raw
-    if isinstance(value, numbers.Number):
-        return str(value)
-
-    # Date / datetime
-    if isinstance(value, (datetime.date, datetime.datetime)):
-        return f"'{value.isoformat()}'"
-
-    # List/tuple -> comma-separated list of literals
-    if isinstance(value, (list, tuple)):
-        return ", ".join(athena_literal(v) for v in value)
-
-    # Everything else -> string literal
-    return f"'{athena_escape_string(str(value))}'"
-
-
-def interpolate_athena_sql(sql: str, params: dict):
-    """
-    Replace all %(name)s placeholders using Athena-safe literals.
-    """
-
-    def repl(match):
-        name = match.group("name")
-        if name not in params:
-            raise KeyError(f"Missing SQL parameter: {name}")
-        return athena_literal(params[name])
-
-    return ATHENA_PARAM_PATTERN.sub(repl, sql)

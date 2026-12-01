@@ -118,20 +118,22 @@ class StreamingDataExtractor(DataExtractor):
 
         writer = None
         connection = self.get_connection()
-        for df in pd.read_sql(self._query[0], connection, chunksize=options.chunk_size):
-            df = self.mapping.df_to_logical(df)
-            if options.validate:
-                self.validate_data(allow_nulls=options.allow_nulls, data=df)
-            table = pa.Table.from_pandas(df)
-            if writer is None:
-                writer = pq.ParquetWriter(file_path, table.schema)
+        try:
+            for df in pd.read_sql(self._query[0], connection, params=self._query[1],
+                                  chunksize=options.chunk_size):
+                df = self.mapping.df_to_logical(df)
+                if options.validate:
+                    self.validate_data(allow_nulls=options.allow_nulls, data=df)
+                table = pa.Table.from_pandas(df)
+                if writer is None:
+                    writer = pq.ParquetWriter(file_path, table.schema)
 
-            writer.write_table(table)
-
-        writer.close()
+                writer.write_table(table)
+        finally:
+            if writer is not None:
+                writer.close()
 
     def stream_sql_query_to_csv(self, file_path, query, connection, **kwargs):
-        from mario.extract.query_builder import get_formatted_query
         options = CsvOptions(**kwargs)
         if options.compress_using_gzip:
             compression_options = {"method": 'gzip'}
@@ -142,7 +144,7 @@ class StreamingDataExtractor(DataExtractor):
         mode = 'w'
         header = True
 
-        for df in pd.read_sql(get_formatted_query(query[0], query[1]), connection, chunksize=options.chunk_size):
+        for df in pd.read_sql(query[0], connection, params=query[1], chunksize=options.chunk_size):
             df = self.mapping.df_to_logical(df)
             if options.validate:
                 self.validate_data(allow_nulls=options.allow_nulls, data=df)
