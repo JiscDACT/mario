@@ -89,7 +89,7 @@ class TypeDefinition:
     length: int | None = None
     precision: int | None = None
     scale: int | None = None
-
+    date_format: str | None = None  # strptime format; None means day-first
     @property
     def pandas_type(self) -> str:
         return self.data_type.pandas_type
@@ -215,13 +215,7 @@ class DataTypeHandler:
                     LogicalDataType.DATE,
                     LogicalDataType.DATETIME,
             ):
-                converted = pd.to_datetime(
-                    original,
-                    format="mixed",
-                    errors="coerce",
-                )
-                self._check(col, original, converted.isna())
-                df[col] = converted
+                df[col] = self._to_datetime(col, original, type_definition)
 
             else:
                 df[col] = original.astype("string")
@@ -248,6 +242,51 @@ class DataTypeHandler:
             col, count
         )
         self.coerced_counts[col] = count
+
+    def _to_datetime(self, col: str, original: pd.Series, type_definition: TypeDefinition):
+        """
+        Converts to datetimes. With an explicit date_format that format is used.
+        Otherwise year-first (ISO) values are read as such and all other values
+        are read day-first (DD-MM-YY), so '01/02/2024' is 1 February.
+        """
+        if pd.api.types.is_datetime64_any_dtype(original):
+            return original
+
+        text = original.astype("string").reset_index(drop=True)
+        try:
+            if type_definition.date_format:
+                converted = pd.to_datetime(
+                    text, format=type_definition.date_format, errors="coerce"
+                )
+            else:
+                iso = text.str.match(
+                    r"^\s*(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{8}(?:\D|$))"
+                ).fillna(False).astype(bool)
+                parsed_iso = pd.to_datetime(
+                    text[iso], format="mixed", errors="coerce"
+                )
+                other = text[~iso]
+                parsed_other = pd.to_datetime(
+                    other, format="mixed", dayfirst=True, errors="coerce"
+                )
+                # pandas quietly falls back to month-first when a day-first
+                # reading is impossible (e.g. 04-13-2024); that is an error here
+                parts = other.str.extract(r"^\s*(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}")
+                numeric = parts[0].notna()
+                day_first = (
+                    (parsed_other.dt.day == pd.to_numeric(parts[0]))
+                    & (parsed_other.dt.month == pd.to_numeric(parts[1]))
+                )
+                parsed_other = parsed_other.mask(numeric & ~day_first.fillna(False))
+                converted = pd.concat([parsed_iso, parsed_other]).sort_index()
+        except ValueError as exc:
+            raise DataConversionError(
+                f"Column '{col}' could not be converted to dates: {exc}"
+            ) from exc
+
+        converted.index = original.index
+        self._check(col, original, converted.isna())
+        return converted
 
     def _to_integer(self, col: str, original: pd.Series, type_definition: TypeDefinition):
         """
@@ -360,10 +399,10 @@ class DataTypeHandler:
 
     @staticmethod
     def parse_format(format_string: str) -> TypeDefinition:
-        format_string = format_string.strip().lower()
+        format_string = format_string.strip()
 
         match = re.fullmatch(
-            r"([a-z]+)(?:\((.*?)\))?",
+            r"([A-Za-z]+)\s*(?:\((.*)\))?",
             format_string,
         )
 
@@ -373,6 +412,7 @@ class DataTypeHandler:
             )
 
         data_type_name, parameters = match.groups()
+        data_type_name = data_type_name.lower()
 
         if data_type_name not in FORMAT_TYPES:
             raise ValueError(
@@ -383,6 +423,12 @@ class DataTypeHandler:
 
         if parameters is None:
             return TypeDefinition(data_type)
+
+        if data_type in (LogicalDataType.DATE, LogicalDataType.DATETIME):
+            return TypeDefinition(
+                data_type=data_type,
+                date_format=to_strptime_format(parameters),
+            )
 
         if data_type in (
                 LogicalDataType.STRING,
@@ -420,6 +466,37 @@ class DataTypeHandler:
         raise ValueError(
             f"{data_type.value} does not accept parameters"
         )
+
+
+DATE_FORMAT_TOKENS = {
+    "YYYY": "%Y", "YY": "%y", "MM": "%m", "DD": "%d",
+    "HH": "%H", "mm": "%M", "SS": "%S",
+}
+
+
+def to_strptime_format(date_format: str) -> str:
+    """
+    Converts a metadata date format such as 'DD/MM/YYYY HH:mm:ss' into a
+    strptime format. MM is the month and mm is the minute; YYYY, YY, DD, HH
+    and SS (seconds) are case-insensitive. A format already containing '%'
+    is used as it is.
+    """
+    date_format = date_format.strip()
+    if not date_format:
+        raise ValueError("Date format is empty")
+    if "%" in date_format:
+        return date_format
+
+    def replace(token):
+        text = token.group(0)
+        if text == "mm":
+            return "%M"
+        return DATE_FORMAT_TOKENS[text.upper()]
+
+    result = re.sub(r"YYYY|YY|DD|HH|SS|MM|mm", replace, date_format, flags=re.IGNORECASE)
+    if re.search(r"[A-Za-z]", re.sub(r"%[A-Za-z]|T", "", result)):
+        raise ValueError(f"Unsupported date format '{date_format}'")
+    return result
 
 
 def to_bool(x):

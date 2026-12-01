@@ -315,6 +315,90 @@ def test_enforce_schema_decimal_coerce_counts_bad_values():
     assert result["value"].isna().tolist() == [False, True, True]
 
 
+def test_parse_date_formats():
+    assert DataTypeHandler.parse_format("date").date_format is None
+    assert DataTypeHandler.parse_format("datetime").date_format is None
+    assert DataTypeHandler.parse_format("date (MM-DD-YYYY)").date_format == "%m-%d-%Y"
+    assert DataTypeHandler.parse_format("datetime(DD/MM/YYYY HH:mm:ss)").date_format == "%d/%m/%Y %H:%M:%S"
+    assert DataTypeHandler.parse_format("timestamp(YYYY-MM-DDTHH:mm)").date_format == "%Y-%m-%dT%H:%M"
+    assert DataTypeHandler.parse_format("date(%d.%m.%y)").date_format == "%d.%m.%y"
+    with pytest.raises(ValueError):
+        DataTypeHandler.parse_format("date(banana)")
+
+
+@pytest.mark.parametrize(
+    "fmt, values, expected",
+    [
+        # default: day-first, but ISO is still year-month-day
+        ("date", ["01/02/2024", "13/02/2024", "2024-03-04", "05-06-24"],
+         ["2024-02-01", "2024-02-13", "2024-03-04", "2024-06-05"]),
+        ("datetime", ["01/02/2024 10:30", "2024-03-04 10:30:00"],
+         ["2024-02-01 10:30", "2024-03-04 10:30"]),
+        # explicit format overrides the default
+        ("date (MM-DD-YYYY)", ["01-02-2024", "12-31-2024"], ["2024-01-02", "2024-12-31"]),
+        ("datetime(DD.MM.YYYY HH:mm)", ["01.02.2024 10:30"], ["2024-02-01 10:30"]),
+    ],
+)
+def test_enforce_schema_date_order(fmt, values, expected):
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', fmt)
+    handler = create_type_handler([item])
+    result = handler.enforce_schema(pd.DataFrame({"value": values}))
+    assert result["value"].tolist() == [pd.Timestamp(e) for e in expected]
+
+
+def test_enforce_schema_explicit_date_format_is_strict():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'date(MM-DD-YYYY)')
+    handler = create_type_handler([item])
+    with pytest.raises(DataConversionError):
+        handler.enforce_schema(pd.DataFrame({"value": ["13-01-2024"]}))
+
+
+def test_enforce_schema_mixed_timezones_raise_conversion_error():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'datetime')
+    handler = create_type_handler([item])
+    with pytest.raises(DataConversionError, match="value"):
+        handler.enforce_schema(pd.DataFrame(
+            {"value": ["2024-01-01 10:00:00+01:00", "2024-01-01 10:00:00+02:00"]}
+        ))
+
+
+def test_default_date_rule_is_iso_then_day_first():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'datetime')
+    handler = create_type_handler([item])
+    values = [
+        "2024-03-04", "2024-03-04T10:30:00", "2024/03/04", "2024-3-4",
+        "20240304", "04-03-2024", "04.03.2024", "4/3/24", "04-03-2024 10:30",
+        "04 Mar 2024", "24-03-04",
+    ]
+    result = handler.enforce_schema(pd.DataFrame({"value": values}))["value"]
+    assert result.tolist() == [
+        pd.Timestamp("2024-03-04"), pd.Timestamp("2024-03-04 10:30"),
+        pd.Timestamp("2024-03-04"), pd.Timestamp("2024-03-04"),
+        pd.Timestamp("2024-03-04"), pd.Timestamp("2024-03-04"),
+        pd.Timestamp("2024-03-04"), pd.Timestamp("2024-03-04"),
+        pd.Timestamp("2024-03-04 10:30"), pd.Timestamp("2024-03-04"),
+        pd.Timestamp("2004-03-24"),  # DD-MM-YY
+    ]
+
+
+def test_default_date_rule_rejects_month_first_values():
+    item = Item()
+    item.name = 'value'
+    item.set_property('format', 'date')
+    with pytest.raises(DataConversionError, match="04-13-2024"):
+        create_type_handler([item]).enforce_schema(
+            pd.DataFrame({"value": ["01-02-2024", "04-13-2024"]})
+        )
+
+
 def test_enforce_schema_ignores_missing_columns():
     df = pd.DataFrame({"a": [1]})
     item = Item()
