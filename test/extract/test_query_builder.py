@@ -11,6 +11,24 @@ from mario.dataset_specification import Constraint, DatasetSpecification, Measur
 from mario.metadata import Item, Metadata
 
 
+@pytest.mark.parametrize("builder", [ViewBasedQueryBuilder, SubsetQueryBuilder])
+def test_totals_query_for_measure_outside_dataset_specification(builder):
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions.append('fruit')
+    dataset_specification.measures.append(Measure('volume'))
+    configuration = Configuration(schema='dbo', view='v_extract_test', query_format='snake_case')
+
+    query_builder = builder(
+        dataset_specification=dataset_specification,
+        configuration=configuration,
+        metadata=Metadata(),
+    )
+    query = query_builder.create_totals_query(Measure('Unit Price'))
+    sql = query if isinstance(query, str) else query[0]
+
+    assert '"unit_price"' in sql
+
+
 def test_query_builder():
     dataset_specification = DatasetSpecification()
     dataset_specification.dimensions.append('fruit')

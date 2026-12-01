@@ -79,7 +79,7 @@ class ViewBasedQueryBuilder(QueryBuilder):
         if measure is None:
             _sql = 'SELECT COUNT(*) FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
         else:
-            _sql = 'SELECT SUM("'+self.mapping.as_physical[measure.name]+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+            _sql = 'SELECT SUM("'+self.mapping.map_item(measure.name)+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
 
         _params = []
         return [_sql, _params]
@@ -95,7 +95,7 @@ class ViewBasedQueryBuilder(QueryBuilder):
             meta = self.metadata.get_metadata(name)
             if meta is not None and meta.get_property('formula'):
                 continue
-            columns.append('"' + self.mapping.as_physical[name].replace('"', '""') + '"')
+            columns.append('"' + self.mapping.map_item(name).replace('"', '""') + '"')
 
         if not columns:
             raise ValueError("Dataset specification has no items to select")
@@ -135,7 +135,7 @@ class SubsetQueryBuilder(QueryBuilder):
             measures.append(fn.Count('*', 'Count'))
         else:
             measure_label = measure.label or measure.name
-            measure_phys = self.mapping.as_physical[measure.name]
+            measure_phys = self.mapping.map_item(measure.name)
             measures.append(fn.Sum(self.table[measure_phys], measure_label))
 
         q = Query().from_(self.table).select(*measures)
@@ -157,14 +157,14 @@ class SubsetQueryBuilder(QueryBuilder):
                 name = field.name
             meta = self.metadata.get_metadata(name)
             if not meta.get_property('formula'):
-                select_fields.append(self.mapping.as_physical[name])
+                select_fields.append(self.mapping.map_item(name))
         group_fields = select_fields.copy()
 
         # remove measures from regular select
         measures = []
         for measure_field in self.dataset_specification.measures:
             measure_label = measure_field.label or measure_field.name
-            measure = self.mapping.as_physical[measure_field.name]
+            measure = self.mapping.map_item(measure_field.name)
             if measure in select_fields:
                 select_fields.remove(measure)
                 group_fields.remove(measure)
@@ -193,7 +193,7 @@ class SubsetQueryBuilder(QueryBuilder):
         # any contextual constraints based on the dataset properties
         # as well as those explicitly set
         for constraint in self.dataset_specification.effective_constraints:
-            column = self.mapping.as_physical[constraint.item]
+            column = self.mapping.map_item(constraint.item)
             placeholders = []
             if constraint.allowed_values:
                 for i in range(len(constraint.allowed_values)):

@@ -297,14 +297,18 @@ class SqlValidator(Validator):
             self.connection = self.__get_connection__(configuration.connection_string)
         self.schema = configuration.schema
         self.view = configuration.view
-        self.mapping = FieldMapping(query_format=configuration.query_format, items=dataset_specification.get_item_names())
+        self.mapping = FieldMapping(
+            query_format=configuration.query_format,
+            items=dataset_specification.get_item_names(include_constraints=True),
+            metadata=metadata
+        )
         self.cached_column_values = {}
 
     def __get_column_name__(self, item: Item):
         """ Returns the column name for a metadata item"""
         if item.get_property(metadata.Item.FIELD_NAME) is not None:
             return item.get_property(metadata.Item.FIELD_NAME)
-        return self.mapping.as_physical[item.name]
+        return self.mapping.map_item(item.name)
 
     def __get_connection__(self, connection_string: str):
         from sqlalchemy import create_engine
