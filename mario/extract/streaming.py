@@ -95,7 +95,7 @@ class StreamingDataExtractor(DataExtractor):
         """
         if measure is None:
             logger.warning(GET_TOTAL_WITHOUT_MEASURE)
-        if not isinstance(measure, Measure):
+        elif not isinstance(measure, Measure):
             raise TypeError("Measure must be of type Measure")
         measure = self._get_measure(measure)
         if measure is None:
