@@ -29,6 +29,23 @@ def test_totals_query_for_measure_outside_dataset_specification(builder):
     assert '"unit_price"' in sql
 
 
+def test_identifiers_are_escaped_in_view_queries():
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions.append('fr"uit')
+    dataset_specification.measures.append(Measure('vol"ume'))
+    configuration = Configuration(schema='s"x', view='v"y')
+
+    query_builder = ViewBasedQueryBuilder(
+        dataset_specification=dataset_specification,
+        configuration=configuration,
+        metadata=Metadata(),
+    )
+
+    assert query_builder.create_query()[0] == 'SELECT "fr""uit", "vol""ume" FROM "s""x"."v""y"'
+    assert query_builder.create_totals_query(Measure('vol"ume'))[0] == 'SELECT SUM("vol""ume") FROM "s""x"."v""y"'
+    assert query_builder.create_totals_query()[0] == 'SELECT COUNT(*) FROM "s""x"."v""y"'
+
+
 @pytest.mark.parametrize("builder", [ViewBasedQueryBuilder, SubsetQueryBuilder])
 def test_query_for_items_without_metadata(builder):
     dataset_specification = DatasetSpecification()

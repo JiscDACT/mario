@@ -6,7 +6,7 @@ from pypika import functions as fn
 
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.data_extractor import Configuration
-from mario.extract.sql_literals import interpolate_sql
+from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table
 from mario.mapping import FieldMapping
 from mario.metadata import Metadata
 from mario.utils import to_snake_case
@@ -77,10 +77,11 @@ class ViewBasedQueryBuilder(QueryBuilder):
         assert self.configuration.view
         assert self.configuration.schema
 
+        table = quote_table(self.configuration.schema, self.configuration.view)
         if measure is None:
-            _sql = 'SELECT COUNT(*) FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+            _sql = f'SELECT COUNT(*) FROM {table}'
         else:
-            _sql = 'SELECT SUM("'+self.mapping.map_item(measure.name)+'") FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+            _sql = f'SELECT SUM({quote_identifier(self.mapping.map_item(measure.name))}) FROM {table}'
 
         _params = []
         return [_sql, _params]
@@ -96,12 +97,13 @@ class ViewBasedQueryBuilder(QueryBuilder):
             meta = self.metadata.get_metadata(name)
             if meta is not None and meta.get_property('formula'):
                 continue
-            columns.append('"' + self.mapping.map_item(name).replace('"', '""') + '"')
+            columns.append(quote_identifier(self.mapping.map_item(name)))
 
         if not columns:
             raise ValueError("Dataset specification has no items to select")
 
-        _sql = 'SELECT ' + ', '.join(columns) + ' FROM "' + self.configuration.schema + '"."' + self.configuration.view + '"'
+        _sql = 'SELECT ' + ', '.join(columns) + ' FROM ' + quote_table(
+            self.configuration.schema, self.configuration.view)
         _params = []
         return [_sql, _params]
 

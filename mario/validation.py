@@ -2,6 +2,7 @@ import logging
 
 from mario import metadata
 from mario.extract.data_extractor import Configuration
+from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table
 from mario.mapping import FieldMapping
 from mario.metadata import Item
 
@@ -319,9 +320,15 @@ class SqlValidator(Validator):
 
     def __get_column_name__(self, item: Item):
         """ Returns the column name for a metadata item"""
-        if item.get_property(metadata.Item.FIELD_NAME) is not None:
-            return item.get_property(metadata.Item.FIELD_NAME)
         return self.mapping.map_item(item.name)
+
+    def __read_sql__(self, sql: str, parameters: dict | None = None):
+        """
+        Runs a query, with any %(name)s parameters rendered as strict SQL literals
+        so that this also works with connections that can't bind parameters
+        """
+        import pandas as pd
+        return pd.read_sql(interpolate_sql(sql, parameters), self.connection)
 
     def close(self):
         """Closes the connection and disposes of its engine, if it has one."""
@@ -343,22 +350,19 @@ class SqlValidator(Validator):
         return connection
 
     def __get_column_with_segmentation__(self, item: Item, segmentation: str):
-        import pandas as pd
-        column = self.__get_column_name__(item)
-        sql = f"""
-                    SELECT COUNT(DISTINCT "{column}")
-                    FROM "{self.schema}"."{self.view}" 
-                    GROUP BY "{segmentation}"
-        """
-        return pd.read_sql(sql, self.connection)
+        column = quote_identifier(self.__get_column_name__(item))
+        segment = quote_identifier(self.mapping.map_item(segmentation))
+        sql = f"SELECT COUNT(DISTINCT {column}) FROM {self.__table__()} GROUP BY {segment}"
+        return self.__read_sql__(sql)
+
+    def __table__(self):
+        return quote_table(self.schema, self.view)
 
     def __get_column_data_type__(self, item: Item):
-        import pandas as pd
         column = self.__get_column_name__(item)
-        sql = f"SELECT DATA_TYPE AS dt FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='{self.view}'" \
-              f" AND TABLE_SCHEMA='{self.schema}'" \
-              f" AND COLUMN_NAME='{column}'"
-        df = pd.read_sql(sql, self.connection)
+        sql = "SELECT DATA_TYPE AS dt FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME=%(view)s" \
+              " AND TABLE_SCHEMA=%(schema)s AND COLUMN_NAME=%(column)s"
+        df = self.__read_sql__(sql, {"view": self.view, "schema": self.schema, "column": column})
         dtype = df.at[0, 'dt']
         try:
             return LogicalDataType.infer_sql_type(dtype)
@@ -370,16 +374,14 @@ class SqlValidator(Validator):
             return None
 
     def __get_minimum_maximum_values__(self, item:Item):
-        import pandas as pd
-        column = self.__get_column_name__(item)
-        sql = f"SELECT min(\"{column}\") AS min_value, max(\"{column}\") as max_value FROM {self.schema}.{self.view}"
-        df = pd.read_sql(sql, self.connection)
+        column = quote_identifier(self.__get_column_name__(item))
+        sql = f"SELECT min({column}) AS min_value, max({column}) AS max_value FROM {self.__table__()}"
+        df = self.__read_sql__(sql)
         min_value = df.at[0, 'min_value']
         max_value = df.at[0, 'max_value']
         return min_value, max_value
 
     def __get_column_values__(self, item: Item):
-        import pandas as pd
         column = self.__get_column_name__(item)
 
         # Get cached values if present
@@ -391,8 +393,8 @@ class SqlValidator(Validator):
         self.cached_column_values = {}
 
         # Load unique values
-        sql = f"SELECT DISTINCT \"{column}\" AS checkfield FROM {self.schema}.{self.view}"
-        df = pd.read_sql(sql, self.connection)
+        sql = f"SELECT DISTINCT {quote_identifier(column)} AS checkfield FROM {self.__table__()}"
+        df = self.__read_sql__(sql)
         values = df['checkfield'].to_list()
 
         # Cache values so we don't repeat this query
@@ -400,22 +402,21 @@ class SqlValidator(Validator):
         return values
 
     def __get_data_for_hierarchy__(self, name):
-        import pandas as pd
-        fields = ', '.join(f'"{s}"' for s in self.metadata.get_hierarchy(name))
-        sql = f"""
-                     SELECT
-                         {fields} 
-                     FROM "{self.schema}"."{self.view}" 
-                     GROUP BY {fields} 
-        """
-        return pd.read_sql(sql, self.connection)
+        # Levels are selected by their physical column but returned under their logical names
+        levels = self.metadata.get_hierarchy(name)
+        fields = ', '.join(
+            f'{quote_identifier(self.mapping.map_item(level))} AS {quote_identifier(level)}'
+            for level in levels)
+        group_by = ', '.join(quote_identifier(self.mapping.map_item(level)) for level in levels)
+        sql = f"SELECT {fields} FROM {self.__table__()} GROUP BY {group_by}"
+        return self.__read_sql__(sql)
 
     def check_column_present(self, item: Item):
-        import pandas as pd
         if item.get_property('formula') is not None:
             return False
-        sql = f"SELECT COLUMN_NAME as col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='{self.view}' AND TABLE_SCHEMA='{self.schema}'"
-        df = pd.read_sql(sql, self.connection)
+        sql = "SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS" \
+              " WHERE TABLE_NAME=%(view)s AND TABLE_SCHEMA=%(schema)s"
+        df = self.__read_sql__(sql, {"view": self.view, "schema": self.schema})
         values = df['col'].to_list()
         if self.__get_column_name__(item) not in values:
             self.errors.append(f"Validation error: '{item.name}' in specification is missing from dataset")

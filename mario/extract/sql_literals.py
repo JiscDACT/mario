@@ -62,6 +62,23 @@ def _quote(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
+def quote_identifier(name: str) -> str:
+    """
+    Quotes a schema, view or column name, doubling any embedded double quotes.
+    Names are matched exactly, including case. A name containing ':' isn't
+    supported, because SQLAlchemy reads ':name' in raw SQL as a bind parameter.
+    """
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"Invalid SQL identifier: {name!r}")
+    if "\x00" in name:
+        raise ValueError("Cannot use a name containing NUL as a SQL identifier")
+    return '"' + name.replace('"', '""') + '"'
+
+
+def quote_table(schema: str, view: str) -> str:
+    return f"{quote_identifier(schema)}.{quote_identifier(view)}"
+
+
 def interpolate_sql(sql: str, params: dict | None) -> str:
     """
     Replaces every %(name)s placeholder with the literal for params[name]. All

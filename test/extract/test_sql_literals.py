@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from mario.extract.sql_literals import interpolate_sql, sql_literal
+from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table, sql_literal
 
 
 @pytest.mark.parametrize("value,expected", [
@@ -50,3 +50,16 @@ def test_interpolate_missing_parameter():
 
 def test_interpolate_no_params():
     assert interpolate_sql("select 1", None) == "select 1"
+
+
+def test_quote_identifier():
+    assert quote_identifier("plain") == '"plain"'
+    assert quote_identifier('a"b') == '"a""b"'
+    assert quote_identifier("Mixed Case; DROP") == '"Mixed Case; DROP"'
+    assert quote_table("s", "v") == '"s"."v"'
+
+
+@pytest.mark.parametrize("name", ["", None, "a\x00b"])
+def test_quote_identifier_rejects(name):
+    with pytest.raises(ValueError):
+        quote_identifier(name)

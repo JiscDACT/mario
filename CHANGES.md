@@ -21,6 +21,8 @@ on supporting the common standards for configuration-driven data pipelines and s
 * Dates and lengths: a `date` column raises `DataConversionError` if a value has a time of day (it is set to null with `coerce_errors=True`), and a `string(n)` column raises if a value is longer than `n` characters. Neither is truncated
 * Type validation: dtype inference covers all integer widths, `float32`, and pyarrow-backed types (including `date32` and `timestamp`). SQL type inference recognises Postgres, Athena and Trino names (`integer`, `character varying`, `numeric`, `timestamp without time zone` and so on), which previously produced false "wrong type" errors in `SqlValidator`. A type that can't be identified now gives a warning instead of an error
 
+* SQL identifiers: schema, view and column names are quoted and escaped in the `ViewBasedQueryBuilder` queries and in every `SqlValidator` query (`quote_identifier` in `mario.extract.sql_literals`). Names are matched exactly, including case, and names containing `:` are not supported. `SqlValidator` now finds columns the same way the extractors do (`source_field_name`, then the query format), including hierarchy levels and the segmentation column, and its `information_schema` lookups use escaped literals
+
 ## Removed
 * Row numbering: This was only ever implemented for PostgreSQL streaming
 * Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library
