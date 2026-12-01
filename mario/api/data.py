@@ -25,7 +25,7 @@ class DataAPIExtractor(Extractor):
     def extract(self) -> pd.DataFrame:
         data_api = DataAPI()
         df = data_api.get_data(
-            dataset=self.dataset_specification,
+            dataset_specification=self.dataset_specification,
             metadata=self.metadata
         )
         return df
@@ -41,14 +41,14 @@ class DataAPI:
     def __init__(self):
         pass
 
-    def get_data(self, dataset: DatasetSpecification, metadata: Metadata | None) -> pd.DataFrame:
-        validate_dataset(dataset)
+    def get_data(self, dataset_specification: DatasetSpecification, metadata: Metadata | None) -> pd.DataFrame:
+        validate_dataset_specification(dataset_specification)
 
-        # IMPORTANT because we use the dataset for the purposes of quering
+        # IMPORTANT because we use the dataset specification for the purposes of quering
         # an API, we need to use the effective constraints which maps implied
         # constraints into actual constraint objects, as we do not rely
         # on the API implementation to map these.
-        payload = dataset_specification_to_json(dataset, use_effective_constraints=True)
+        payload = dataset_specification_to_json(dataset_specification, use_effective_constraints=True)
         # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
         #   that handles measures as a list of strings
         payload['measures'] = [m['name'] for m in payload['measures']]
@@ -81,14 +81,14 @@ class DataAPI:
 
         # Get the metadata if necessary
         if not metadata:
-           metadata = MetadataAPI().get_metadata(dataset)
+           metadata = MetadataAPI().get_metadata(dataset_specification)
 
         # Load CSV into a dataframe
         df = load_csv(
             filepath_or_buffer=StringIO(response.text),
-            dataset_specification=dataset,
+            dataset_specification=dataset_specification,
             metadata=metadata,
-            mapping=Mapping.for_specification(dataset, metadata, 'snake_case')
+            mapping=Mapping.for_specification(dataset_specification, metadata, 'snake_case')
         )
 
         log.info(f"Fetched {len(df)!s} rows from data API")
@@ -96,23 +96,23 @@ class DataAPI:
         return df
 
 
-def filter_measures(dataset: DatasetSpecification) -> DatasetSpecification:
-    ds = deepcopy(dataset)
-    ds.measures.clear()
-    for measure in dataset.measures:
+def filter_measures(dataset_specification: DatasetSpecification) -> DatasetSpecification:
+    filtered = deepcopy(dataset_specification)
+    filtered.measures.clear()
+    for measure in dataset_specification.measures:
         if not measure.formula:
-            ds.measures.append(measure)
-    return ds
+            filtered.measures.append(measure)
+    return filtered
 
 
-def validate_dataset(dataset: DatasetSpecification):
-    dataset.validate()
-    if dataset.errors:
-        raise ValueError(dataset.errors)
+def validate_dataset_specification(dataset_specification: DatasetSpecification):
+    dataset_specification.validate()
+    if dataset_specification.errors:
+        raise ValueError(dataset_specification.errors)
 
-    ds = filter_measures(dataset)
-    if not ds.measures:
+    filtered = filter_measures(dataset_specification)
+    if not filtered.measures:
         raise ValueError(
-            "Dataset must contain at least one non-formula measure"
+            "Dataset specification must contain at least one non-formula measure"
         )
 

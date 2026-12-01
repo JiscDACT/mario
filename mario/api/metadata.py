@@ -31,14 +31,14 @@ class MetadataAPI:
         self._metadata_cache = {}
         self._repository_cache = {}
 
-    def get_metadata(self, dataset: DatasetSpecification):
+    def get_metadata(self, dataset_specification: DatasetSpecification):
         log.info("Loading metadata from API")
 
-        cache_key = dataset.get_property("path")
+        cache_key = dataset_specification.get_property("path")
         if cache_key in self._metadata_cache:
             return self._metadata_cache[cache_key]
 
-        payload = dataset_specification_to_json(dataset)
+        payload = dataset_specification_to_json(dataset_specification)
 
         # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
         #   that handles measures as a list of strings
@@ -71,9 +71,9 @@ class MetadataAPI:
 
 
 def get_defaults(dataset_specification: DatasetSpecification):
-    dataset = deepcopy(dataset_specification)
+    specification = deepcopy(dataset_specification)
     metadata = Metadata()
-    for item in dataset.items:
+    for item in specification.items:
         item_metadata = Item()
         item_metadata.name = item
         metadata.add_item(item_metadata)

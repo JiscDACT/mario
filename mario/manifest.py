@@ -53,21 +53,21 @@ class Manifest(DatasetSpecification):
         }
 
 def manifest_from_json(file_path: str) -> Manifest:
-    dataset: DatasetSpecification = dataset_specification_from_json(file_path)
+    specification: DatasetSpecification = dataset_specification_from_json(file_path)
     manifest = Manifest()
-    manifest.constraints = dataset.constraints
-    manifest.dimensions = dataset.dimensions
-    manifest.measures = dataset.measures
-    manifest._properties = dataset.properties
+    manifest.constraints = specification.constraints
+    manifest.dimensions = specification.dimensions
+    manifest.measures = specification.measures
+    manifest._properties = specification.properties
     return manifest
 
 def manifest_from_dict(d: dict) -> Manifest:
-    dataset: DatasetSpecification = dataset_specification_from_dict(d)
+    specification: DatasetSpecification = dataset_specification_from_dict(d)
     manifest = Manifest()
-    manifest.constraints = dataset.constraints
-    manifest.dimensions = dataset.dimensions
-    manifest.measures = dataset.measures
-    manifest._properties = dataset.properties
+    manifest.constraints = specification.constraints
+    manifest.dimensions = specification.dimensions
+    manifest.measures = specification.measures
+    manifest._properties = specification.properties
     return manifest
 
 
