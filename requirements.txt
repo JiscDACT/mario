@@ -8,3 +8,4 @@ boto3
 requests
 requests-aws4auth
 pyarrow
+psycopg2-binary
