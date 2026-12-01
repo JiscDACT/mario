@@ -8,12 +8,15 @@ from mario.dataset_specification import (
     Measure,
 )
 from mario.extract.parquet import ParquetExtractor
-from mario.mapping import Mapping
+from mario.data_types import DataConversionError
+from mario.mapping import Mapping, MissingColumnsError
+from mario.metadata import Metadata
+from test.helpers import create_item
 
 
 class DummyConfiguration(Configuration):
-    def __init__(self, file_path):
-        self.file_path = file_path
+    def __init__(self, file_path, coerce_errors=False):
+        super().__init__(file_path=file_path, coerce_errors=coerce_errors)
 
 
 def test_parquet_extractor_applies_constraints_and_minimises(
@@ -172,3 +175,46 @@ def test_factory_returns_parquet_extractor_for_parquet_files():
     extractor = get_extractor(DummyConfiguration("data.parquet"), DatasetSpecification())
 
     assert isinstance(extractor, ParquetExtractor)
+
+
+def _typed_extractor(tmp_path, data, formats, coerce_errors=False):
+    path = tmp_path / "typed.parquet"
+    pd.DataFrame(data).to_parquet(path)
+    metadata = Metadata()
+    for name, fmt in formats.items():
+        metadata.add_item(create_item(name, {"format": fmt}))
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = list(formats)
+    return ParquetExtractor(
+        configuration=DummyConfiguration(str(path), coerce_errors=coerce_errors),
+        dataset_specification=dataset_specification,
+        metadata=metadata,
+    )
+
+
+def test_parquet_extractor_passes_already_typed_columns_through(tmp_path):
+    result = _typed_extractor(
+        tmp_path,
+        {"id": [1, 2], "name": ["a", None]},
+        {"id": "int", "name": "string"},
+    ).extract()
+
+    assert result["id"].tolist() == [1, 2]
+    assert pd.isna(result["name"].iloc[1])
+
+
+def test_parquet_extractor_type_mismatch_is_strict_unless_coerced(tmp_path):
+    data = {"id": ["1", "x"]}
+    with pytest.raises(DataConversionError):
+        _typed_extractor(tmp_path, data, {"id": "int"}).extract()
+
+    result = _typed_extractor(tmp_path, data, {"id": "int"}, coerce_errors=True).extract()
+    assert result["id"].iloc[0] == 1
+    assert pd.isna(result["id"].iloc[1])
+
+
+def test_parquet_extractor_raises_missing_columns_error(tmp_path):
+    with pytest.raises(MissingColumnsError, match="missing"):
+        _typed_extractor(
+            tmp_path, {"id": [1]}, {"id": "int", "absent": "string"}
+        ).extract()

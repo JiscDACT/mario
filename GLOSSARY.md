@@ -61,6 +61,11 @@ _Avoid_: Resultset, DataFrame
 A component responsible for performing an **extract** from a **data source**.
 _Avoid_: Connector, Reader
 
+**File Extractor**
+An **extractor** that reads a whole file into memory, then enforces types, applies
+constraints and drops other columns itself, as a query does for SQL-based extractors.
+CSV and Parquet are File Extractors; a new file format implements only `read()`.
+
 **Transformation**
 A process that modifies a **dataset** after **extraction**, such as,
 rounding, column pruning, enrichment, or renaming.
