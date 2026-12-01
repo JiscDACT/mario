@@ -8,6 +8,7 @@ from mario.dataset_specification import (
     Measure,
 )
 from mario.extract.parquet import ParquetExtractor
+from mario.mapping import Mapping
 
 
 class DummyConfiguration(Configuration):
@@ -134,3 +135,40 @@ def test_parquet_extractor_applies_effective_constraints(
 
     assert len(result) == 2
     assert "Onward use category 2" not in result.columns
+
+
+def test_parquet_extractor_translates_physical_names_with_mapping(tmp_path):
+    pd.DataFrame(
+        {
+            "gender": ["Male", "Female", "Male"],
+            "age_band": ["18", "19", "20"],
+            "student_count": [10, 20, 30],
+        }
+    ).to_parquet(tmp_path / "test.parquet")
+
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age Band"]
+    dataset_specification.measures = [Measure("Student Count")]
+    dataset_specification.constraints = [Constraint(item="Gender", allowed_values=["Male"])]
+
+    extractor = ParquetExtractor(
+        configuration=DummyConfiguration(str(tmp_path / "test.parquet")),
+        dataset_specification=dataset_specification,
+        metadata=None,
+        mapping=Mapping.for_specification(dataset_specification, None, "snake_case"),
+    )
+
+    result = extractor.extract().reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(
+        result,
+        pd.DataFrame({"Age Band": ["18", "20"], "Student Count": [10, 30]}),
+    )
+
+
+def test_factory_returns_parquet_extractor_for_parquet_files():
+    from mario.extract.factory import get_extractor
+
+    extractor = get_extractor(DummyConfiguration("data.parquet"), DatasetSpecification())
+
+    assert isinstance(extractor, ParquetExtractor)

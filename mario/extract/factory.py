@@ -20,6 +20,14 @@ def get_extractor(
             metadata=metadata,
             mapping=mapping
         )
+    elif configuration.file_path is not None and configuration.file_path.endswith('.parquet'):
+        from mario.extract.parquet import ParquetExtractor
+        return ParquetExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            mapping=mapping
+        )
     elif configuration.hook is not None:
         from mario.extract.airflow import AirflowExtractor
         return AirflowExtractor(

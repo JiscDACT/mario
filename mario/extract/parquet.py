@@ -3,6 +3,7 @@ from mario.extract.csv import apply_constraints, minimise_df
 from pandas import DataFrame
 
 from mario.extract.data_extractor import Extractor
+from mario.mapping import Mapping
 
 
 class ParquetExtractor(Extractor):
@@ -23,6 +24,9 @@ class ParquetExtractor(Extractor):
         # remove duplicates whilst preserving order
         columns = list(dict.fromkeys(columns))
 
+        mapping = self.mapping or Mapping.for_specification(self.dataset_specification)
+        columns = [mapping.to_physical(item) for item in columns]
+
         table = pq.read_table(
             self.configuration.file_path,
             columns=columns
@@ -32,6 +36,7 @@ class ParquetExtractor(Extractor):
 
         # Normalise column names
         df.columns = [c.strip() for c in df.columns]
+        df = mapping.to_logical(df)
 
         # Normalise dimensions
         for dimension in self.dataset_specification.dimensions:
