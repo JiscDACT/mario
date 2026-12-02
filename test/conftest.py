@@ -80,6 +80,11 @@ def _stop_database():
         _container_id = None
 
 
+def pytest_configure(config):
+    # Mario's own tests must never rely on the legacy specification shapes (ADR 0005)
+    config.addinivalue_line("filterwarnings", "error::FutureWarning")
+
+
 def pytest_runtest_setup(item):
     global _started
     if _started or os.environ.get("CONNECTION_STRING"):

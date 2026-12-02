@@ -13,6 +13,7 @@ to a **manifest** or **dataset specification**. Terms in bold are defined in
 Domain models
  ├─ Dataset Specification: **dimensions**, **measures** and **constraints**
  ├─ Manifest: extends a Dataset Specification with operational information
+ │   (`dataset_specification_from_dict` is the single place legacy shapes are upgraded, with a warning; see ADR 0005)
  └─ Metadata: describes each **item**, including its data type
 
 Supporting modules

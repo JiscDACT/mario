@@ -52,22 +52,24 @@ class Manifest(DatasetSpecification):
             'total': Attribute(str),
         }
 
-def manifest_from_json(file_path: str) -> Manifest:
-    specification: DatasetSpecification = dataset_specification_from_json(file_path)
+def manifest_from_json(file_path: str, strict: bool = False) -> Manifest:
+    specification: DatasetSpecification = dataset_specification_from_json(file_path, strict=strict)
     manifest = Manifest()
     manifest.constraints = specification.constraints
     manifest.dimensions = specification.dimensions
     manifest.measures = specification.measures
     manifest._properties = specification.properties
+    manifest.warnings.extend(specification.warnings)
     return manifest
 
-def manifest_from_dict(d: dict) -> Manifest:
-    specification: DatasetSpecification = dataset_specification_from_dict(d)
+def manifest_from_dict(d: dict, strict: bool = False) -> Manifest:
+    specification: DatasetSpecification = dataset_specification_from_dict(d, strict=strict)
     manifest = Manifest()
     manifest.constraints = specification.constraints
     manifest.dimensions = specification.dimensions
     manifest.measures = specification.measures
     manifest._properties = specification.properties
+    manifest.warnings.extend(specification.warnings)
     return manifest
 
 

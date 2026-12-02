@@ -27,6 +27,11 @@ on supporting the common standards for configuration-driven data pipelines and s
 * Type validation: dtype inference covers all integer widths, `float32`, and pyarrow-backed types (including `date32` and `timestamp`). SQL type inference recognises Postgres, Athena and Trino names (`integer`, `character varying`, `numeric`, `timestamp without time zone` and so on), which previously produced false "wrong type" errors in `SqlValidator`. A type that can't be identified now gives a warning instead of an error
 * SQL identifiers: schema, view and column names are quoted and escaped in the `ViewBasedQueryBuilder` queries and in every `SqlValidator` query (`quote_identifier` in `mario.extract.sql_literals`). Names are matched exactly, including case, and names containing `:` are not supported. `SqlValidator` now finds columns the same way the extractors do (`source_field_name`, then the query format), including hierarchy levels and the segmentation column, and its `information_schema` lookups use escaped literals
 
+## Legacy specification shapes
+* Upgrade at the parsing boundary: `dataset_specification_from_dict`, `dataset_specification_from_json`, `manifest_from_dict` and `manifest_from_json` upgrade measures given as bare strings (to `Measure(name)`, with the standard default `aggregation='sum'`) and constraints using `allowed_values` (to the standard `allowedValues`). Each upgrade is added to the specification's `warnings` and raised as a `FutureWarning` naming the item. Pass `strict=True` to raise `ValueError` instead. This is accepted throughout 2.x and removed in 3.0 (ADR 0005)
+* `DatasetSpecification.measures` raises `TypeError` if assigned anything other than `Measure` objects. Build specifications from dicts with `dataset_specification_from_dict`, and use `measure.name` and `measure.formula` rather than `measure['name']`
+* Migrating: store measures as objects (`{"name": "Count"}`) and use `allowedValues` in saved specifications
+
 ## Removed
 * Row numbering: This was only ever implemented for PostgreSQL streaming
 * Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library

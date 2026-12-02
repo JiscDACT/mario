@@ -1,4 +1,5 @@
 import json
+import warnings
 
 from mario.base import Attribute, MarioBase
 
@@ -100,6 +101,12 @@ class DatasetSpecification(MarioBase):
 
     @measures.setter
     def measures(self, measures: list[Measure]):
+        for idx, measure in enumerate(measures):
+            if not isinstance(measure, Measure):
+                raise TypeError(
+                    f"Measure at index {idx!s} must be a Measure, not {type(measure).__name__}; "
+                    "use dataset_specification_from_dict to build a specification from a dict"
+                )
         self._measures = measures
 
     @property
@@ -235,10 +242,10 @@ class DatasetSpecification(MarioBase):
                 self.errors.append(f"Constraint at index {idx!s} has no allowedValues")
 
 
-def dataset_specification_from_json(file_path: str) -> DatasetSpecification:
+def dataset_specification_from_json(file_path: str, strict: bool = False) -> DatasetSpecification:
     with open(file_path, mode='r', encoding='utf-8') as source_file:
         spec = json.load(source_file)
-    return dataset_specification_from_dict(spec)
+    return dataset_specification_from_dict(spec, strict=strict)
 
 
 def get_year_starts(years):
@@ -253,18 +260,24 @@ def get_year_starts(years):
     return year_starts
 
 
-def dataset_specification_from_dict(d: dict) -> DatasetSpecification:
+def dataset_specification_from_dict(d: dict, strict: bool = False) -> DatasetSpecification:
     """
     A DatasetSpecification from the "dataset" section of a config.json, as a dict.
     Used for config.json itself and, in bypass mode, for the dataset the app names
     for a request.
+
+    This is the one place legacy shapes are upgraded (see ADR 0005): a measure given as a
+    bare string, and a constraint using `allowed_values` rather than `allowedValues`. Each
+    upgrade is reported in the specification's `warnings` and as a FutureWarning. With
+    `strict=True` a legacy shape raises ValueError instead.
     """
     dataset_specification = DatasetSpecification()
     dataset_specification.name = d.get('name', 'Dataset')
     dataset_specification.add_properties(d, exclude=['measures', 'constraints', 'dimensions'])
     dataset_specification.constraints = []
     dataset_specification.dimensions = d.get('dimensions', [])
-    for _constraint in d.get('constraints') or []:
+    legacy = []
+    for idx, _constraint in enumerate(d.get('constraints') or []):
         constraint = Constraint()
         if 'item' in _constraint:
             constraint.item = _constraint['item']
@@ -272,8 +285,18 @@ def dataset_specification_from_dict(d: dict) -> DatasetSpecification:
             constraint.allowed_values = _constraint['allowedValues']
         elif 'allowed_values' in _constraint:
             constraint.allowed_values = _constraint['allowed_values']
+            legacy.append(
+                f"Constraint '{_constraint.get('item', idx)}' uses 'allowed_values'; use 'allowedValues'"
+            )
         dataset_specification.constraints.append(constraint)
+    measures = []
     for _measure in d.get('measures') or []:
+        if isinstance(_measure, str):
+            legacy.append(
+                f"Measure '{_measure}' is a string; use an object, e.g. {{\"name\": \"{_measure}\"}}"
+            )
+            measures.append(Measure(_measure))
+            continue
         measure = Measure(_measure['name'])
         measure.aggregation = _measure.get('aggregation', 'sum')
         if 'round_to' in _measure:
@@ -284,7 +307,14 @@ def dataset_specification_from_dict(d: dict) -> DatasetSpecification:
             measure.formula = _measure['formula']
         if 'label' in _measure:
             measure.label = _measure['label']
-        dataset_specification.measures.append(measure)
+        measures.append(measure)
+    dataset_specification.measures = measures
+    if legacy:
+        message = "Legacy dataset specification upgraded: " + "; ".join(legacy)
+        if strict:
+            raise ValueError(message)
+        dataset_specification.warnings.append(message)
+        warnings.warn(message, FutureWarning, stacklevel=2)
     return dataset_specification
 
 
