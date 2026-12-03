@@ -37,7 +37,7 @@ def get_valid_manifest():
 
     return {
         "requested_by": "Test User",
-        'prepared_by': "testuser@test.ac.uk",
+        'prepared_by': "testuser@example.com",
         "datasource": "Students",
         "order_reference": 123,
         "customer_reference": "ABC",
