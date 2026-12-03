@@ -3,3 +3,10 @@ output
 .idea
 .env
 venv
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.DS_Store
