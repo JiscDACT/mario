@@ -5,16 +5,16 @@ from copy import deepcopy
 
 import pandas as pd
 import pytest
-from mario.extract.csv import CsvExtractor
-from mario.extract.data_extractor import Configuration, DataExtractor, DataFrameSource
-from mario.extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
-from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
 
 from mario.dataset_specification import (
     Constraint,
     Measure,
     dataset_specification_from_json,
 )
+from mario.extract.csv import CsvExtractor
+from mario.extract.data_extractor import Configuration, DataExtractor, DataFrameSource
+from mario.extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
+from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
 from mario.metadata import metadata_from_json
 
 logger = logging.getLogger(__name__)
@@ -140,9 +140,8 @@ def test_stream_sql_to_csv_with_validation():
         metadata=metadata,
         configuration=configuration
     )
-    with tempfile.NamedTemporaryFile(suffix='.csv') as file:
-        with pytest.raises(ValueError):
-            extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
+    with tempfile.NamedTemporaryFile(suffix='.csv') as file, pytest.raises(ValueError):
+        extractor.stream_sql_to_csv(file_path=file.name, validate=True, chunk_size=1000)
 
 
 def test_stream_sql_to_csv_only_returns_dataset_items():

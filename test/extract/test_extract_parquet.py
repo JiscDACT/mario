@@ -1,14 +1,14 @@
 import pandas as pd
 import pytest
-from mario.extract.configuration import Configuration
 
+from mario.data_types import DataConversionError
 from mario.dataset_specification import (
     Constraint,
     DatasetSpecification,
     Measure,
 )
+from mario.extract.configuration import Configuration
 from mario.extract.parquet import ParquetExtractor
-from mario.data_types import DataConversionError
 from mario.mapping import Mapping, MissingColumnsError
 from mario.metadata import Metadata
 from test.helpers import create_item
@@ -98,7 +98,7 @@ def test_parquet_extractor_fails_when_constraint_column_missing(
         metadata=None,
     )
 
-    with pytest.raises(Exception):
+    with pytest.raises(MissingColumnsError):
         extractor.extract()
 
 

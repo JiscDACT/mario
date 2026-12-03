@@ -5,9 +5,6 @@ from io import StringIO
 
 import pandas as pd
 import requests
-from mario.extract.csv import load_csv
-from mario.extract.data_extractor import Extractor
-from mario.metadata import Metadata
 
 from mario.api.aws import get_auth
 from mario.api.metadata import MetadataAPI
@@ -15,7 +12,10 @@ from mario.dataset_specification import (
     DatasetSpecification,
     dataset_specification_to_json,
 )
+from mario.extract.csv import load_csv
+from mario.extract.data_extractor import Extractor
 from mario.mapping import Mapping
+from mario.metadata import Metadata
 
 log = logging.getLogger(__name__)
 

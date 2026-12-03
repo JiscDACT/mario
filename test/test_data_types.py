@@ -1,17 +1,18 @@
+from decimal import Decimal
+
 import pandas as pd
 import pytest
-from decimal import Decimal
 
 from mario.data_types import (
     DataConversionError,
+    DataTypeHandler,
     LogicalDataType,
-    to_bool, DataTypeHandler,
+    to_bool,
 )
 from mario.dataset_specification import DatasetSpecification, Measure
-
 from mario.metadata import Item
-
 from test.helpers import create_item, create_metadata, create_type_handler
+
 
 def test_parse_string():
     result = DataTypeHandler.parse_format("string")

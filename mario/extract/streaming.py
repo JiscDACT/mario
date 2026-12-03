@@ -1,7 +1,6 @@
 import logging
 
 import pandas as pd
-from mario.extract.options import CsvOptions, OutputOptions
 
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.configuration import Configuration
@@ -10,6 +9,7 @@ from mario.extract.data_extractor import (
     DataExtractor,
     Extractor,
 )
+from mario.extract.options import CsvOptions, OutputOptions
 from mario.extract.query_builder import build_query
 from mario.extract.query_execution import execute_query, fetch_total
 from mario.metadata import Metadata

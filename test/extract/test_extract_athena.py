@@ -165,7 +165,7 @@ def test_athena_validate():
     cfg.schema = 'demo'
     cfg.view = 'student_open_data'
 
-    extractor = AthenaDataExtractor(
+    AthenaDataExtractor(
         configuration=cfg,
         metadata=metadata,
         dataset_specification=dataset_specification

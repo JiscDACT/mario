@@ -1,14 +1,13 @@
+from io import StringIO
+
 import pandas as pd
 import pytest
-from io import StringIO
 
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.csv import load_csv
 from mario.mapping import MissingColumnsError
-from test.helpers import create_item, load_csv_of_items
-
 from mario.metadata import Metadata
-
+from test.helpers import create_item, load_csv_of_items
 
 # ============================================================================
 # csv_to_df

@@ -1,17 +1,15 @@
 import logging
 
 from mario import metadata
+from mario.data_types import (
+    DataTypeHandler,
+    LogicalDataType,
+)
+from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.data_extractor import Configuration
 from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table
 from mario.mapping import Mapping
-from mario.metadata import Item
-
-from mario.data_types import (
-    LogicalDataType,
-    DataTypeHandler,
-)
-from mario.dataset_specification import DatasetSpecification, Measure
-from mario.metadata import Metadata
+from mario.metadata import Item, Metadata
 
 logger = logging.getLogger(__name__)
 

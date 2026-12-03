@@ -3,7 +3,12 @@ from decimal import Decimal
 
 import pytest
 
-from mario.extract.sql_literals import interpolate_sql, quote_identifier, quote_table, sql_literal
+from mario.extract.sql_literals import (
+    interpolate_sql,
+    quote_identifier,
+    quote_table,
+    sql_literal,
+)
 
 
 @pytest.mark.parametrize("value,expected", [

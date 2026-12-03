@@ -1,13 +1,13 @@
 from io import StringIO
+
 import pandas as pd
 import pytest
-from mario.dataset_specification import Constraint, DatasetSpecification
+
 from mario.data_types import DataConversionError
+from mario.dataset_specification import Constraint, DatasetSpecification
 from mario.extract.csv import load_csv
 from mario.mapping import Mapping
-
 from test.helpers import create_item, create_metadata
-
 
 
 def test_load_csv_basic():

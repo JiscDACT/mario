@@ -1,13 +1,13 @@
 import logging
 
 import pandas as pd
-from mario.extract.data_extractor import DataExtractor
-from mario.extract.options import ExcelOptions
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from pandas import DataFrame
 
 from mario.dataset_specification import DatasetSpecification
+from mario.extract.data_extractor import DataExtractor
+from mario.extract.options import ExcelOptions
 from mario.metadata import Metadata
 
 logger = logging.getLogger(__name__)

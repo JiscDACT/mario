@@ -1,6 +1,7 @@
 import os
 
 import pytest
+
 from mario.dataset_specification import dataset_specification_from_json
 from mario.extract.configuration import Configuration
 from mario.extract.data_extractor import DataExtractor

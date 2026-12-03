@@ -2,7 +2,6 @@ import os
 
 import pytest
 
-from mario.manifest import manifest_from_dict
 from mario.dataset_specification import (
     Constraint,
     DatasetSpecification,
@@ -12,6 +11,7 @@ from mario.dataset_specification import (
     dataset_specification_to_json,
     get_year_starts,
 )
+from mario.manifest import manifest_from_dict
 
 
 def test_import_dataset():

@@ -1,9 +1,8 @@
 import json
 import logging
 
-from mario.dataset_specification import DatasetSpecification, Measure
-
 from mario.base import Attribute, MarioBase
+from mario.dataset_specification import DatasetSpecification, Measure
 
 logger = logging.getLogger(__name__)
 

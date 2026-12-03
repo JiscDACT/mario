@@ -62,7 +62,7 @@ class LogicalDataType(Enum):
         if dtype in {"boolean", "bool", "bool[pyarrow]"}:
             return LogicalDataType.BOOLEAN
 
-        if dtype.startswith("date32") or dtype.startswith("date64"):
+        if dtype.startswith(("date32", "date64")):
             return LogicalDataType.DATE
 
         if dtype.startswith(("datetime64", "timestamp")):
@@ -385,7 +385,7 @@ class DataTypeHandler:
                 d = Decimal(str(value).strip())
                 if not d.is_finite():
                     raise InvalidOperation
-                sign, digits, exponent = d.normalize().as_tuple()
+                _sign, digits, exponent = d.normalize().as_tuple()
                 fraction_digits = max(0, -exponent)
                 integer_digits = max(len(digits) + exponent, 0)
                 if fraction_digits > scale or integer_digits > precision - scale:

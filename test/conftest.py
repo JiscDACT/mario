@@ -76,7 +76,7 @@ def _start_database():
 def _stop_database():
     global _container_id
     if _container_id:
-        subprocess.run(["docker", "rm", "-f", _container_id], capture_output=True)
+        subprocess.run(["docker", "rm", "-f", _container_id], capture_output=True, check=False)
         _container_id = None
 
 
@@ -97,7 +97,7 @@ def pytest_runtest_setup(item):
     _started = True
     try:
         os.environ["CONNECTION_STRING"] = _start_database()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - always clean up the container, then report
         _stop_database()
         os.environ.pop("CONNECTION_STRING", None)
         pytest.fail(f"Could not start test database: {e}", pytrace=False)

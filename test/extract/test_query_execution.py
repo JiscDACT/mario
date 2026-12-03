@@ -4,7 +4,6 @@ import pandas as pd
 import pytest
 
 from mario.dataset_specification import Constraint, DatasetSpecification, Measure
-from mario.extract.sql import SqlExtractor
 from mario.extract.configuration import Configuration
 from mario.extract.data_extractor import DataExtractor
 from mario.extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
@@ -15,6 +14,7 @@ from mario.extract.query_execution import (
     fetch_total,
     get_executor,
 )
+from mario.extract.sql import SqlExtractor
 from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
 from mario.metadata import Item, Metadata
 from test.extract.mocks import FakeQueryExecutor

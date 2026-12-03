@@ -1,13 +1,12 @@
 import pytest
 
+from mario.dataset_specification import Constraint, DatasetSpecification, Measure
 from mario.extract.data_extractor import Configuration
 from mario.extract.query_builder import (
     SubsetQueryBuilder,
     ViewBasedQueryBuilder,
     get_formatted_query,
 )
-
-from mario.dataset_specification import Constraint, DatasetSpecification, Measure
 from mario.metadata import Item, Metadata
 
 
