@@ -14,7 +14,12 @@ Use pip to install:
 
 `pip install mario-pipeline-tools`
 
-...or add to requirements.txt.
+...or add to requirements.txt. Pre-releases (for example `2.0.0rc1`) are only
+installed with `pip install --pre mario-pipeline-tools`.
+
+Mario 2.0 is a breaking release. Projects on 0.x should pin `~=0.69` until they
+migrate: see [docs/migrating-to-2.0.md](docs/migrating-to-2.0.md) and `CHANGES.md`.
+Hyper, `DatasetBuilder` and `DatasetSplitter` have no replacement in 2.x.
 
 # Using
 
@@ -30,6 +35,7 @@ specifications, including loading from files.
 metadata, including loading from JSON.
 * `manifest` for working with JSON requests and responses for
 datasets
+* `mapping`: translates between logical and physical names
 
 ## Processing - extraction and validation
 
@@ -45,15 +51,10 @@ single view, or reading a CSV or Parquet file.
 part of the configuration for a data_extractor.
 * `extract/streaming`: alternative data extractors for larger data
 * `extract/athena`: data extractor for Amazon Athena
-* `extract/[csv, parquet, sql]`: Extractor implementations for
-different types of data source
+* `extract/[csv, parquet, sql, excel]`: Extractor implementations and
+helpers for different types of data source
 * `options`: data model for output options for different data
 formats
-
-## Processing - delivery
-
-* `deliver/dataset_splitter`: splits data by a dimension for partitioning
-* `deliver/excel`: utilities for working with Excel outputs
 
 
 # APIs
@@ -64,15 +65,22 @@ formats
 
 # Building and releasing new versions
 
-* Update the package version in setup.py to the new version you are releasing (for example, 0.66).   
+* Update the package version in setup.py to the new version you are releasing (for example, 2.0.0 or 2.0.0rc1).
 * In the GitHub repository, navigate to Releases: 
     * From the repository home page, select Releases from the right-hand panel, or
     * Open the repository's Releases page directly by appending /releases to the repository URL.
 * Select Draft a new release.
-* Under Choose a tag, select Create new tag and enter the new version number (e.g. 0.66).
-* Enter a release title (e.g. v0.66) and add any relevant release notes.
-* Ensure the release is marked as Latest release.
+* Under Choose a tag, select Create new tag and enter the new version number (e.g. 2.0.0rc1).
+* Enter a release title (e.g. v2.0.0rc1) and add any relevant release notes.
+* For a release candidate (`rc`), tick "Set as a pre-release" and do not mark it as the latest release. Otherwise, ensure the release is marked as Latest release.
 * Click Publish release.
 * Once published,the GitHub Actions will automatically publish the package to PyPI.
 * Wait for the GitHub Actions workflow to complete and verify that the new version is available on PyPI (https://pypi.org/).
+
+## Maintenance of 0.x
+
+Critical and security fixes for 0.x (used by pipelines that depend on Hyper,
+`DatasetBuilder` or `DatasetSplitter`) are made on the `0.x` branch, created from
+the 0.69 tag. Release them as 0.69.x or later 0.x versions. Review the branch when the
+Tableau pipelines are retired.
 

@@ -32,6 +32,12 @@ on supporting the common standards for configuration-driven data pipelines and s
 * `DatasetSpecification.measures` raises `TypeError` if assigned anything other than `Measure` objects. Build specifications from dicts with `dataset_specification_from_dict`, and use `measure.name` and `measure.formula` rather than `measure['name']`
 * Migrating: store measures as objects (`{"name": "Count"}`) and use `allowedValues` in saved specifications
 
+## Aggregations
+* `mean` is now accepted as a measure aggregation, as in the standard, alongside `avg`. Values are stored as given. Aggregation is not yet applied by extraction
+
+## Migrating
+* See `docs/migrating-to-2.0.md` for the table of renamed, moved and removed names
+
 ## Removed
 * Row numbering: This was only ever implemented for PostgreSQL streaming
 * Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library

@@ -3,7 +3,7 @@ import warnings
 
 from mario.base import Attribute, MarioBase
 
-VALID_AGGREGATIONS = ["sum", "avg", "min", "max", "count", "median"]
+VALID_AGGREGATIONS = ["sum", "avg", "mean", "min", "max", "count", "median"]
 
 
 class Constraint:

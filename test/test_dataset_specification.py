@@ -302,6 +302,20 @@ def test_dataset_roundtrip():
     assert result["onward_use"] == 2
 
 
+def test_validate_accepts_mean_and_avg_aggregations():
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
+        Measure(name="A", aggregation="mean"),
+        Measure(name="B", aggregation="avg"),
+    ]
+
+    dataset_specification.validate()
+
+    assert not dataset_specification.errors
+    assert [m.aggregation for m in dataset_specification.measures] == ["mean", "avg"]
+
+
 def test_validate_rejects_invalid_measure_aggregation():
     dataset_specification = DatasetSpecification()
 
