@@ -37,7 +37,8 @@ jobs:
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Test with pytest
       run: |
-        pytest
+        docker version --format '{{.Server.Version}}' || echo "docker unavailable"
+        pytest -rs
     - name: Smoke test clean install
       run: |
         python -m venv /tmp/smoke
