@@ -7,7 +7,7 @@ setup(
     url='https://github.com/JiscDACT/mario',
     license='all rights reserved',
     author='scottbw',
-    author_email='scott.wilson@jisc.ac.uk',
+    author_email='scott.wilson@jisc.ac.uk',  # pii: allow
     description='Base classes and helpers for common data pipeline tasks',
     long_description='A set of base classes and helpers for common data pipeline tasks, '
                      'whether using in local control scripts or in Airflow tasks.',

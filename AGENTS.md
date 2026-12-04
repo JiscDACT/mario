@@ -20,5 +20,6 @@ Delete the copy afterwards. Leave the consumer's venv, branch and working tree a
 
 * `TokenRetrievalError` means the AWS SSO session has expired, not a regression. Run `aws sso login`.
 * `gh` can read PRs, checks and CI logs. It cannot create PRs (Enterprise Managed User); ask the user to open them.
-* This is a public repository published to PyPI. Keep secrets, local paths, and personal or corporate
-  information out of code, tests, fixtures and docs.
+* This is a public repository published to PyPI. `scripts/check_public_repo.py` rejects secrets, local paths and
+  personal or corporate information (pre-commit and CI run it). Keep such material, and the names of internal
+  systems, out of code, tests, fixtures and docs.

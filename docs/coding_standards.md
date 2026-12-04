@@ -9,10 +9,17 @@ Common types: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`.
 Use lower case and the imperative mood, e.g. `feat: support limited migration from older Measure formats`.
 Add `!` after the type for breaking changes.
 
-## Linting
+## Linting and pre-commit
 
 Run `ruff check .` before committing. The rule set and the supported ruff version range are in
 `ruff.toml`; CI runs the same command and fails on any finding.
+
+Install the pre-commit hooks once with `pip install pre-commit && pre-commit install`. They run `ruff check`
+and `scripts/check_public_repo.py`, which rejects secrets, local paths, email addresses, account IDs and
+internal hostnames. Mario is public, so keep real names of internal systems out of code, tests and docs.
+Mark a deliberate exception with `pii: allow` in a comment on that line. To reject extra terms such as internal
+project names, list them (one per line) in `.git/info/pii-denylist`, which is never committed. CI runs the same
+script over every tracked file.
 
 ## Testing
 
@@ -36,7 +43,6 @@ Install dependencies with `pip install -r requirements.txt`, then run `pytest`.
 
 ## Releasing
 
-Follow "Building and releasing new versions" in `README.md`. Before publishing, check that the repository holds
-no secrets, local paths, or personal or corporate information: Mario is public and published to PyPI.
-Search tracked files and the git history for credentials, `/Users/` or `/home/` paths, email addresses, account
-IDs, bucket names and internal hostnames, and confirm the sdist contains only what you expect.
+Follow "Building and releasing new versions" in `README.md`. Before publishing, run
+`python scripts/check_public_repo.py $(git ls-files)`, and search the git history and the sdist for the same things: Mario is public and
+published to PyPI.
