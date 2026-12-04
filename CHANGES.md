@@ -40,5 +40,5 @@ on supporting the common standards for configuration-driven data pipelines and s
 
 ## Removed
 * Row numbering: This was only ever implemented for PostgreSQL streaming
-* Dataset Splitter: This is only ever used by ProviderPreview on Airflow, so doesn't fit within this library
+* Dataset Splitter: This was only ever used by one Airflow workflow, so doesn't fit within this library
 * Hyper support: We no longer support proprietary .hyper formats

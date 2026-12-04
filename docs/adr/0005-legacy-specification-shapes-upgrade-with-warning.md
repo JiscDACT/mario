@@ -2,7 +2,7 @@
 
 This is a narrow exception to [ADR 0001](0001-no-migration-shims-in-2-0.md), which forbids compatibility wrappers in 2.0 without a new ADR.
 
-The standard defines a **measure** as an object (`name` required, `aggregation` defaulting to `sum`) and a **constraint** as `item` plus `allowedValues`. Existing configurations and manifests in Sonic and Peach use bare string measures and `allowed_values`. `dataset_specification_from_dict` (and so `_from_json` and the manifest equivalents) upgrades these shapes, and nowhere else does:
+The standard defines a **measure** as an object (`name` required, `aggregation` defaulting to `sum`) and a **constraint** as `item` plus `allowedValues`. Existing configurations and manifests in downstream projects use bare string measures and `allowed_values`. `dataset_specification_from_dict` (and so `_from_json` and the manifest equivalents) upgrades these shapes, and nowhere else does:
 
 - A string measure becomes `Measure(name)`, taking the default aggregation the standard defines. Nothing is invented.
 - `allowed_values` is read as `allowedValues`. Mario writes only `allowedValues`.
@@ -14,7 +14,7 @@ The standard defines a **measure** as an object (`name` required, `aggregation` 
 
 - **Reject legacy shapes outright (ADR 0001 as written):** rejected. Every consumer would have to migrate stored specifications before it could adopt 2.0.
 - **Upgrade silently:** rejected. It hides non-conformant input, contrary to [ADR 0002](0002-strict-type-enforcement-by-default.md).
-- **Each consumer upgrades for itself (Peach's `upgrade_measures`):** rejected. Every consumer repeats it, with its own defaults.
+- **Each consumer upgrades for itself:** rejected. Every consumer repeats it, with its own defaults.
 - **Upgrade in the `measures` setter, or give `Measure` dict-style access:** rejected. It would carry the old dict shape into the new model.
 
 ## Consequences

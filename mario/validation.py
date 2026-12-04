@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class Validator:
     """
     Base class for validators. Extended for specific data implementations
-    such as Pandas Dataframe, Tableau HyperFile etc.
+    such as a Pandas DataFrame or a SQL database.
     """
 
     def __init__(self,

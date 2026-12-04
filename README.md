@@ -82,5 +82,5 @@ formats
 Critical and security fixes for 0.x (used by pipelines that depend on Hyper,
 `DatasetBuilder` or `DatasetSplitter`) are made on the `0.x` branch, created from
 the 0.69 tag. Release them as 0.69.x or later 0.x versions. Review the branch when the
-Tableau pipelines are retired.
+projects that depend on those features have moved off them.
 
