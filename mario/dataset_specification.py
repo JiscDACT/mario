@@ -1,136 +1,251 @@
 import json
-from typing import List
-from mario.base import MarioBase
+import warnings
+
+from mario.base import Attribute, MarioBase
+
+VALID_AGGREGATIONS = ["sum", "avg", "mean", "min", "max", "count", "median"]
 
 
 class Constraint:
-    def __init__(self):
-        self.item = None
-        self.allowed_values = []
+    """
+    A restriction placed on the values of a dimension within a
+    dataset specification.
+
+    Constraints define which subset of data should be included
+    in an extract.
+    """
+    def __init__(self, item: str | None = None, allowed_values: list | None  = None):
+        self.item = item
+        self.allowed_values = allowed_values
+
+
+class Measure:
+    """
+    An item that is aggregated, calculated, or analysed.
+    """
+    def __init__(self,
+                 name: str,
+                 round_to = None,
+                 suppress_below = None,
+                 aggregation = 'sum',
+                 formula = None,
+                 label = None
+                 ):
+        self.name = name
+        self.round_to: float | int | None = round_to
+        self.suppress_below: float | int | None = suppress_below
+        self.aggregation: str = aggregation
+        self.formula: str | None = formula
+        self.label: str | None = label
 
 
 class DatasetSpecification(MarioBase):
     """
-    Base class/interface for dataset specifications. Use an implementation specific to the
-    format of specification used.
+    Describes a dataset used in analytics, including its dimensions,
+    measures, constraints, and associated properties.
+
+    Dataset specifications are used to define the data that should
+    be extracted from a data source.
     """
+    ONWARD_USE_CATEGORY = 'onward_use_category'
+    YEARS = 'years'
 
     def __init__(self):
         super().__init__()
-        self._name = ''
-        self._collection: str = ''
-        self._measures: List[str] = []
-        self._dimensions: List[str] = []
-        self._constraints: List[Constraint] = []
+        self._name: str = ''
+        self._measures: list[Measure] = []
+        self._dimensions: list[str] = []
+        self._constraints: list[Constraint] = []
+        self.validation.extend([
+            self.check_constraints, self.check_dimensions, self.check_measures
+        ])
+
+        self.attributes = {
+            # Common attributes
+            "name": Attribute(str),
+            "description": Attribute(str),
+            'datasource': Attribute(str),
+            'scope': Attribute(str),
+            'context': Attribute(str),
+            # Dataset Specification Attributes
+            'dimensions':  Attribute(list),
+            'measures': Attribute(list[Measure]),
+            'constraints': Attribute(list[Constraint]),
+            'transformations': Attribute(list),
+            'years': Attribute(str),
+            'collection':  Attribute(str),
+            'population': Attribute(str),
+            'onward_use':  Attribute(int)
+        }
+
+    def contains_measure(self, measure: str | Measure):
+        if isinstance(measure, Measure):
+            measure = measure.name
+        return measure in self.measure_names
 
     @property
-    def name(self):
+    def name(self) -> str:
         return self._name
 
     @name.setter
-    def name(self, value):
-        self._name = value
+    def name(self, name: str):
+        self._name = name
 
     @property
-    def collection(self):
-        return self._collection
-
-    @collection.setter
-    def collection(self, value):
-        self._collection = value
-
-    @property
-    def enquiry(self):
-        return ''
-
-    @property
-    def measures(self):
+    def measures(self) -> list[Measure]:
         return self._measures
 
+    @property
+    def measure_names(self) -> list[str]:
+        return [m.name for m in self._measures]
+
     @measures.setter
-    def measures(self, value):
-        self._measures = value
+    def measures(self, measures: list[Measure]):
+        for idx, measure in enumerate(measures):
+            if not isinstance(measure, Measure):
+                raise TypeError(
+                    f"Measure at index {idx!s} must be a Measure, not {type(measure).__name__}; "
+                    "use dataset_specification_from_dict to build a specification from a dict"
+                )
+        self._measures = measures
 
     @property
-    def dimensions(self):
+    def dimensions(self) -> list[str]:
         return self._dimensions
 
     @dimensions.setter
-    def dimensions(self, value):
-        self._dimensions = value
+    def dimensions(self, dimensions: list[str]):
+        self._dimensions = dimensions
 
     @property
-    def constraints(self):
+    def constraints(self) -> list[Constraint]:
+        """
+        Returns the constraints explicitly defined with this dataset specification.
+        :return:
+        """
         return self._constraints
 
+    @property
+    def effective_constraints(self) -> list[Constraint]:
+        """
+        Returns a list of constraints that should be used when extracting
+        a dataset for this dataset specification.
+        This includes both the constraints that are explicitly
+        defined by constraints in the dataset specification, and the
+        constraints that are implied by properties in the dataset specification.
+        :return:
+        """
+        constraints = list(self._constraints)
+
+        onward_use = self.get_property(self.ONWARD_USE_CATEGORY)
+
+        if onward_use is not None:
+            constraints.append(
+                Constraint(
+                    item=f"Onward use category {onward_use}",
+                    allowed_values=[1],
+                )
+            )
+
+        if self.years:
+            constraints.append(
+                Constraint(
+                    item="Academic year start",
+                    allowed_values=self.years,
+                )
+            )
+
+        return constraints
+
     @constraints.setter
-    def constraints(self, value):
-        self._constraints = value
+    def constraints(self, constraints: list[Constraint]):
+        self._constraints = constraints
 
     @property
     def items(self):
+        """
+        Returns all items in the dataset specification.
+        Items comprise both dimensions and measures.
+        """
         return self.dimensions + self.measures
+
+    def get_item_names(self, include_constraints: bool = False, exclude_calculated: bool = False):
+        """
+        Returns the names of all items in the dataset specification.
+
+        Items include dimensions and measures. When
+        include_constraints=True, items referenced by effective
+        constraints are also included. When exclude_calculated=True,
+        measures with a formula are left out, leaving only the items
+        that must exist in source data.
+        """
+        items = set()
+        items.update(self.dimensions)
+        items.update(m.name for m in self.measures)
+        if include_constraints:
+            for constraint in self.effective_constraints:
+                items.add(constraint.item)
+        if exclude_calculated:
+            items.difference_update(m.name for m in self.measures if m.formula)
+        return items
+
+    @property
+    def years(self) -> list[int]:
+        _years = []
+        if DatasetSpecification.YEARS in self.properties:
+            _years = self.properties[DatasetSpecification.YEARS].split(',')
+            _years = [int(y.strip()[:4]) for y in _years]
+        return _years
 
     def save(self, file_path: str):
         json_representation = {
             "name": self.name,
-            "collection": self.collection,
             "dimensions": self.dimensions,
             "measures": self.measures
         }
         with open(file_path, 'w', encoding='utf-8') as file:
             json.dump(json_representation, file, default=vars)
 
+    def check_dimensions(self):
+        if not self.dimensions:
+            self.errors.append("No dimensions specified")
+            return
+        duplicate_dimensions = {
+            dimension
+            for dimension in self.dimensions
+            if self.dimensions.count(dimension) > 1}
+        for dimension in duplicate_dimensions:
+            self.errors.append(f"Duplicate dimension '{dimension}' specified")
 
-def dataset_from_json(file_path: str = None) -> DatasetSpecification:
+    def check_measures(self):
+        if not self.measures:
+            self.errors.append("No measures specified")
+        for idx, measure in enumerate(self.measures):
+            if not isinstance(measure, Measure):
+                self.errors.append(f"Measure at index {idx!s} must be an object")
+                continue
+            if not measure.name:
+                self.errors.append(f"Measure at index {idx!s} is missing 'name'")
+            if measure.aggregation and measure.aggregation not in VALID_AGGREGATIONS:
+                self.errors.append(f"Measure {measure.name} has unsupported aggregation '{measure.aggregation}'")
+
+    def check_constraints(self):
+        for idx, constraint in enumerate(self.constraints):
+            if not isinstance(constraint, Constraint):
+                self.errors.append(f"Constraint at index {idx!s} must be an object")
+                continue
+            if not constraint.item:
+                self.errors.append(f"Constraint at index {idx!s} is missing 'item'")
+            if not constraint.allowed_values:
+                self.errors.append(f"Constraint at index {idx!s} is missing 'allowedValues'")
+            elif len(constraint.allowed_values) == 0:
+                self.errors.append(f"Constraint at index {idx!s} has no allowedValues")
+
+
+def dataset_specification_from_json(file_path: str, strict: bool = False) -> DatasetSpecification:
     with open(file_path, mode='r', encoding='utf-8') as source_file:
         spec = json.load(source_file)
-
-    dataset_specification = DatasetSpecification()
-    dataset_specification.name = spec['name']
-    dataset_specification.collection = spec['collection']
-    dataset_specification.measures = spec['measures']
-    dataset_specification.dimensions = spec['dimensions']
-    dataset_specification.add_properties(source=spec, exclude=['name', 'collection', 'measures', 'dimensions'])
-
-    return dataset_specification
-
-
-def dataset_from_manifest(file_path: str = None):
-    with open(file_path, mode='r', encoding='utf-8') as source_file:
-        spec = json.load(source_file)
-
-    dataset_specification = DatasetSpecification()
-
-    fields = []
-    constraints = []
-    for dimension in spec['items']:
-        if 'allowedValues' in dimension and len(dimension['allowedValues']) > 0:
-            constraint = Constraint()
-            constraint.item = dimension['fieldName']
-            constraint.allowed_values = dimension['allowedValues']
-            constraints.append(constraint)
-        else:
-            fields.append(dimension['fieldName'])
-    if 'onwardUseCategory' in spec:
-        constraint = Constraint()
-        constraint.item = 'Onward use category '+str(spec['onwardUseCategory'])
-        constraint.allowed_values = [1]
-        constraints.append(constraint)
-    if 'years' in spec:
-        constraint = Constraint()
-        constraint.item = 'Academic year start'
-        constraint.allowed_values = get_year_starts(spec['years'])
-        constraints.append(constraint)
-
-    dataset_specification.constraints = constraints
-    dataset_specification.measures = [spec['measure']]
-    dataset_specification.dimensions = fields
-    dataset_specification.name = spec['client']
-    dataset_specification.collection = spec['orderRef']
-    dataset_specification.add_properties(source=spec, exclude=['name', 'orderRef', 'measure', 'items'])
-
-    return dataset_specification
+    return dataset_specification_from_dict(spec, strict=strict)
 
 
 def get_year_starts(years):
@@ -145,77 +260,96 @@ def get_year_starts(years):
     return year_starts
 
 
-def dataset_from_excel(file_path: str):
-    from openpyxl import load_workbook
-    from openpyxl.worksheet.worksheet import Worksheet
+def dataset_specification_from_dict(d: dict, strict: bool = False) -> DatasetSpecification:
+    """
+    A DatasetSpecification from the "dataset" section of a config.json, as a dict.
+    Used for config.json itself and, in bypass mode, for the dataset the app names
+    for a request.
 
-    content = {
-        'Enquiry Number': 'A3',
-        'Item Number': 'C2',
-        'Organisation Name': 'A6',
-        'Licence expiry date': 'A9',
-        'Data Format': 'C5',
-        'Onward use': 'C13',
-        'Additional restrictions': 'C15'
-    }
-
+    This is the one place legacy shapes are upgraded (see ADR 0005): a measure given as a
+    bare string, and a constraint using `allowed_values` rather than `allowedValues`. Each
+    upgrade is reported in the specification's `warnings` and as a FutureWarning. With
+    `strict=True` a legacy shape raises ValueError instead.
+    """
     dataset_specification = DatasetSpecification()
-
-    # Load sheet
-    workbook = load_workbook(filename=file_path, read_only=True)
-    sheet: Worksheet = workbook.get_sheet_by_name('InputTemplate')
-
-    # Read general spec values
-    dataset_specification.name = sheet['C2'].value
-    dataset_specification.collection = sheet['C8'].value
-    for prop in content.items():
-        value = sheet[prop[1]].value
-        dataset_specification.set_property(prop[0], value)
-
-    # Read fields
-    cell_range = 'E3:E100'
-    for row in sheet[cell_range]:
-        for cell in row:
-            if cell.value:
-                dataset_specification.dimensions.append(cell.value)
-
-    # Measure
-    dataset_specification.measures = [sheet['C22'].value]
-
-    # Constraints
-    constraints = []
-
-    # Years
-    spec_year = sheet['C11'].value
-    year_start = int(spec_year[0:4])
-    year_end = year_start
-    spec_year = spec_year.replace("—", "-")
-    if spec_year.find('-') != -1:
-        year_end = int(spec_year.split('-')[1].strip())
-
-    years_constraint = Constraint()
-    years_constraint.item = 'Academic year'
-    years_constraint.allowed_values = list(range(year_start, year_end + 1))
-    constraints.append(years_constraint)
-
-    # Onward use
-    onward_use_constraint = Constraint()
-    onward_use_constraint.item = 'Onward use category'
-    onward_use_constraint.allowed_values = [sheet['C13'].value]
-    constraints.append(onward_use_constraint)
-
-    # Other restrictions - c15 to c19
-    for cell in ['C15', 'C16', 'C17', 'C18', 'C19']:
-        if sheet[cell].value is not None:
-            constraint = Constraint()
-            constraint.item = sheet[cell].value
-            constraints.append(constraint)
-
-    dataset_specification.constraints = constraints
-
-    # Deal with windows greedy file handler madness
-    workbook.close()
-    import gc
-    gc.collect()
-
+    dataset_specification.name = d.get('name', 'Dataset')
+    dataset_specification.add_properties(d, exclude=['measures', 'constraints', 'dimensions'])
+    dataset_specification.constraints = []
+    dataset_specification.dimensions = d.get('dimensions', [])
+    legacy = []
+    for idx, _constraint in enumerate(d.get('constraints') or []):
+        constraint = Constraint()
+        if 'item' in _constraint:
+            constraint.item = _constraint['item']
+        if 'allowedValues' in _constraint:
+            constraint.allowed_values = _constraint['allowedValues']
+        elif 'allowed_values' in _constraint:
+            constraint.allowed_values = _constraint['allowed_values']
+            legacy.append(
+                f"Constraint '{_constraint.get('item', idx)}' uses 'allowed_values'; use 'allowedValues'"
+            )
+        dataset_specification.constraints.append(constraint)
+    measures = []
+    for _measure in d.get('measures') or []:
+        if isinstance(_measure, str):
+            legacy.append(
+                f"Measure '{_measure}' is a string; use an object, e.g. {{\"name\": \"{_measure}\"}}"
+            )
+            measures.append(Measure(_measure))
+            continue
+        measure = Measure(_measure['name'])
+        measure.aggregation = _measure.get('aggregation', 'sum')
+        if 'round_to' in _measure:
+            measure.round_to = _measure['round_to']
+        if 'suppress_below' in _measure:
+            measure.suppress_below = _measure['suppress_below']
+        if 'formula' in _measure:
+            measure.formula = _measure['formula']
+        if 'label' in _measure:
+            measure.label = _measure['label']
+        measures.append(measure)
+    dataset_specification.measures = measures
+    if legacy:
+        message = "Legacy dataset specification upgraded: " + "; ".join(legacy)
+        if strict:
+            raise ValueError(message)
+        dataset_specification.warnings.append(message)
+        warnings.warn(message, FutureWarning, stacklevel=2)
     return dataset_specification
+
+
+def dataset_specification_to_json(dataset_specification: DatasetSpecification, use_effective_constraints: bool = False) -> dict:
+    if use_effective_constraints:
+        _constraints = dataset_specification.effective_constraints
+    else:
+        _constraints = dataset_specification.constraints
+    json_representation = {
+        "name": dataset_specification.name,
+        "dimensions": dataset_specification.dimensions,
+        "measures": [
+            {
+                "name": measure.name,
+                "aggregation": measure.aggregation,
+                "round_to": measure.round_to if measure.round_to else None,
+                "suppress_below": measure.suppress_below if measure.suppress_below else None,
+                "formula": measure.formula if measure.formula else None,
+                "label": measure.label if measure.label else None,
+            }
+            for measure in dataset_specification.measures
+        ],
+        "constraints": [
+            {
+                "item": constraint.item,
+                # TODO rename later
+                "allowedValues": (
+                    constraint.allowed_values
+                )
+            }
+            for constraint in _constraints
+        ]
+    }
+    for prop in dataset_specification.properties:
+        if prop.lower() not in ['name', 'measures', 'dimensions', 'constraints']:
+            json_representation[prop] = dataset_specification.get_property(prop.lower())
+
+    return json_representation

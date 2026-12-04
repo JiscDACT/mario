@@ -1,34 +1,451 @@
 import os
 
-from mario.dataset_specification import dataset_from_json, dataset_from_manifest, dataset_from_excel
+import pytest
+
+from mario.dataset_specification import (
+    Constraint,
+    DatasetSpecification,
+    Measure,
+    dataset_specification_from_dict,
+    dataset_specification_from_json,
+    dataset_specification_to_json,
+    get_year_starts,
+)
+from mario.manifest import manifest_from_dict
 
 
 def test_import_dataset():
-    specification_file = os.path.join('test', 'dataset.json')
-    specification = dataset_from_json(file_path=specification_file)
+    specification_file = os.path.join('test', 'fixtures', 'dataset.json')
+    specification = dataset_specification_from_json(file_path=specification_file)
 
-    assert specification.collection == 'superstore'
+    assert specification.get_property('collection') == 'superstore'
     assert len(specification.measures) == 4
     assert specification.get_property('description') is not None
 
 
-def test_import_dataset_from_manifest():
-    specification_file = os.path.join('test', 'manifest.json')
-    specification = dataset_from_manifest(file_path=specification_file)
+def test_effective_constraints_returns_explicit_constraints():
+    dataset_specification = DatasetSpecification()
 
-    assert specification.name == 'test@jisc.ac.uk'
-    assert specification.collection == 'manifest_test'
+    dataset_specification.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    constraints = dataset_specification.effective_constraints
+
+    assert len(constraints) == 1
+    assert constraints[0].item == "Gender"
+    assert constraints[0].allowed_values == ["Male"]
 
 
-def test_import_dataset_from_excel():
-    specification_file = os.path.join('test', 'SpecificationInputTemplate.xlsx')
-    specification = dataset_from_excel(file_path=specification_file)
+def test_effective_constraints_adds_onward_use_constraint():
+    dataset_specification = DatasetSpecification()
 
-    assert specification.name == 'Item 1'
-    assert specification.get_property('Item Number') == 'Item 1'
-    assert specification.collection == 'Student Record and AP Student Record'
-    assert specification.measures == ['FPE']
-    assert specification.constraints[0].allowed_values == [2021, 2022, 2023]
-    assert specification.constraints[1].item == 'Onward use category'
-    assert specification.constraints[1].allowed_values == [1]
-    assert specification.dimensions == ['Sex', 'HE Provider']
+    dataset_specification.set_property(
+        DatasetSpecification.ONWARD_USE_CATEGORY,
+        2,
+    )
+
+    constraints = dataset_specification.effective_constraints
+
+    assert len(constraints) == 1
+    assert constraints[0].item == "Onward use category 2"
+    assert constraints[0].allowed_values == [1]
+
+
+def test_effective_constraints_keeps_explicit_constraints():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    dataset_specification.set_property(
+        DatasetSpecification.ONWARD_USE_CATEGORY,
+        2,
+    )
+
+    constraints = dataset_specification.effective_constraints
+
+    assert len(constraints) == 2
+    assert {"Gender", "Onward use category 2"} == {
+        c.item for c in constraints
+    }
+
+
+def test_get_item_names_returns_dimensions_and_measures():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
+        Measure("Student Count")
+    ]
+
+    items = dataset_specification.get_item_names()
+
+    assert items == {
+        "Age",
+        "Student Count",
+    }
+
+
+def test_get_item_names_excludes_calculated_measures_when_requested():
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
+        Measure("Student Count"),
+        Measure("Double Count", formula="[Student Count] * 2"),
+    ]
+
+    assert dataset_specification.get_item_names() == {"Age", "Student Count", "Double Count"}
+    assert dataset_specification.get_item_names(exclude_calculated=True) == {"Age", "Student Count"}
+
+
+def test_get_item_names_includes_constraints_when_requested():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.dimensions = ["Age"]
+
+    dataset_specification.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    items = dataset_specification.get_item_names(
+        include_constraints=True
+    )
+
+    assert items == {
+        "Age",
+        "Gender",
+    }
+
+
+def test_get_item_names_includes_effective_constraints():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.dimensions = ["Age"]
+
+    dataset_specification.set_property(
+        DatasetSpecification.ONWARD_USE_CATEGORY,
+        2,
+    )
+
+    items = dataset_specification.get_item_names(
+        include_constraints=True
+    )
+
+    assert "Onward use category 2" in items
+
+
+def test_years_property_returns_year_starts():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.set_property(
+        DatasetSpecification.YEARS,
+        "2021/22,2022/23,2023/24",
+    )
+
+    assert dataset_specification.years == [2021, 2022, 2023]
+
+
+def test_years_property_empty_when_not_specified():
+    dataset_specification = DatasetSpecification()
+
+    assert dataset_specification.years == []
+
+
+def test_dataset_from_dict_loads_constraint():
+    dataset_specification = dataset_specification_from_dict(
+        {
+            "dimensions": [],
+            "measures": [],
+            "constraints": [
+                {
+                    "item": "Gender",
+                    "allowedValues": ["Male"],
+                }
+            ],
+        }
+    )
+
+    assert len(dataset_specification.constraints) == 1
+    assert dataset_specification.constraints[0].item == "Gender"
+    assert dataset_specification.constraints[0].allowed_values == ["Male"]
+
+
+def test_dataset_from_dict_loads_measure_attributes():
+    dataset_specification = dataset_specification_from_dict(
+        {
+            "measures": [
+                {
+                    "name": "Count",
+                    "aggregation": "count",
+                    "round_to": 5,
+                    "suppress_below": 3,
+                    "formula": "A/B",
+                    "label": "Rate",
+                }
+            ]
+        }
+    )
+
+    measure = dataset_specification.measures[0]
+
+    assert measure.name == "Count"
+    assert measure.aggregation == "count"
+    assert measure.round_to == 5
+    assert measure.suppress_below == 3
+    assert measure.formula == "A/B"
+    assert measure.label == "Rate"
+
+
+def test_dataset_to_json_uses_explicit_constraints_by_default():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    dataset_specification.set_property(
+        DatasetSpecification.ONWARD_USE_CATEGORY,
+        2,
+    )
+
+    result = dataset_specification_to_json(dataset_specification)
+
+    assert len(result["constraints"]) == 1
+    assert result["constraints"][0]["item"] == "Gender"
+
+
+def test_dataset_to_json_can_use_effective_constraints():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.set_property(
+        DatasetSpecification.ONWARD_USE_CATEGORY,
+        2,
+    )
+
+    result = dataset_specification_to_json(
+        dataset_specification,
+        use_effective_constraints=True,
+    )
+
+    assert result["constraints"] == [
+        {
+            "item": "Onward use category 2",
+            "allowedValues": [1],
+        }
+    ]
+
+
+def test_get_year_starts():
+    assert get_year_starts(
+        ["2021/22", "2022/23", "2023/24"]
+    ) == [2021, 2022, 2023]
+
+
+def test_effective_constraints_does_not_modify_constraints():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=["Male"],
+        )
+    ]
+
+    dataset_specification.set_property(
+        DatasetSpecification.ONWARD_USE_CATEGORY,
+        2,
+    )
+
+    _ = dataset_specification.effective_constraints
+
+    assert len(dataset_specification.constraints) == 1
+    assert dataset_specification.constraints[0].item == "Gender"
+
+
+def test_dataset_roundtrip():
+    source = {
+        "name": "Test",
+        "dimensions": ["Age"],
+        "measures": [
+            {
+                "name": "Count",
+            }
+        ],
+        "constraints": [
+            {
+                "item": "Gender",
+                "allowedValues": ["Male"],
+            }
+        ],
+        "onward_use": 2,
+    }
+
+    dataset_specification = dataset_specification_from_dict(source)
+
+    result = dataset_specification_to_json(dataset_specification)
+
+    assert result["constraints"] == source["constraints"]
+    assert result["onward_use"] == 2
+
+
+def test_validate_accepts_mean_and_avg_aggregations():
+    dataset_specification = DatasetSpecification()
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [
+        Measure(name="A", aggregation="mean"),
+        Measure(name="B", aggregation="avg"),
+    ]
+
+    dataset_specification.validate()
+
+    assert not dataset_specification.errors
+    assert [m.aggregation for m in dataset_specification.measures] == ["mean", "avg"]
+
+
+def test_validate_rejects_invalid_measure_aggregation():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.dimensions = ["Age"]
+
+    dataset_specification.measures = [
+        Measure(
+            name="Count",
+            aggregation="banana",
+        )
+    ]
+
+    dataset_specification.validate()
+
+    assert any(
+        "unsupported aggregation"
+        in error
+        for error in dataset_specification.errors
+    )
+
+
+def test_validate_rejects_duplicate_dimensions():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.dimensions = [
+        "Age",
+        "Age",
+    ]
+
+    dataset_specification.measures = [
+        Measure("Count"),
+    ]
+
+    dataset_specification.validate()
+
+    assert any(
+        "Duplicate dimension"
+        in error
+        for error in dataset_specification.errors
+    )
+
+
+def test_items_returns_dimensions_and_measure_objects():
+    dataset_specification = DatasetSpecification()
+
+    measure = Measure("Count")
+
+    dataset_specification.dimensions = ["Age"]
+    dataset_specification.measures = [measure]
+
+    assert dataset_specification.items == [
+        "Age",
+        measure,
+    ]
+
+
+def test_effective_constraints_adds_year_constraint():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.set_property(
+        DatasetSpecification.YEARS,
+        "2021/22,2022/23",
+    )
+
+    constraints = dataset_specification.effective_constraints
+
+    assert len(constraints) == 1
+
+    constraint = constraints[0]
+
+    assert constraint.item == "Academic year start"
+    assert constraint.allowed_values == [2021, 2022]
+
+
+def test_get_item_names_includes_derived_year_constraint():
+    dataset_specification = DatasetSpecification()
+
+    dataset_specification.set_property(
+        DatasetSpecification.YEARS,
+        "2021/22",
+    )
+
+    items = dataset_specification.get_item_names(
+        include_constraints=True
+    )
+
+    assert "Academic year start" in items
+
+LEGACY = {
+    "dimensions": ["Age"],
+    "measures": ["Count", {"name": "Rate", "aggregation": "avg"}],
+    "constraints": [{"item": "Age", "allowed_values": ["18"]}],
+}
+
+
+def test_legacy_shapes_are_upgraded_with_a_warning_naming_each_one():
+    with pytest.warns(FutureWarning) as recorded:
+        specification = dataset_specification_from_dict(LEGACY)
+
+    assert [m.name for m in specification.measures] == ["Count", "Rate"]
+    assert specification.measures[0].aggregation == "sum"
+    assert specification.measures[1].aggregation == "avg"
+    assert specification.constraints[0].allowed_values == ["18"]
+    message = str(recorded[0].message)
+    assert "Measure 'Count'" in message and "Constraint 'Age'" in message
+    assert "Rate" not in message
+    assert specification.warnings == [message]
+
+
+def test_strict_rejects_legacy_shapes():
+    with pytest.raises(ValueError, match="Measure 'Count'"):
+        dataset_specification_from_dict(LEGACY, strict=True)
+
+
+def test_standard_shapes_do_not_warn():
+    dataset_specification_from_dict(
+        {"measures": [{"name": "Count"}], "constraints": [{"item": "Age", "allowedValues": ["18"]}]},
+        strict=True,
+    )
+
+
+def test_manifest_carries_upgrade_warnings():
+    with pytest.warns(FutureWarning):
+        manifest = manifest_from_dict(LEGACY)
+
+    assert len(manifest.warnings) == 1
+
+
+def test_measures_setter_rejects_non_measures():
+    specification = DatasetSpecification()
+
+    with pytest.raises(TypeError, match="index 1"):
+        specification.measures = [Measure("Count"), {"name": "Rate"}]

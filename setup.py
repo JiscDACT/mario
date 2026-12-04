@@ -1,13 +1,13 @@
-from setuptools import setup
+from setuptools import find_packages, setup
 
 setup(
     name='mario-pipeline-tools',
-    version='0.69',
-    packages=['mario'],
+    version='2.0.0rc1',
+    packages=find_packages(include=['mario', 'mario.*']),
     url='https://github.com/JiscDACT/mario',
     license='all rights reserved',
     author='scottbw',
-    author_email='scott.wilson@jisc.ac.uk',
+    author_email='scott.wilson@jisc.ac.uk',  # pii: allow
     description='Base classes and helpers for common data pipeline tasks',
     long_description='A set of base classes and helpers for common data pipeline tasks, '
                      'whether using in local control scripts or in Airflow tasks.',
@@ -20,11 +20,14 @@ setup(
         'pandas',
         'pypika',
         'sqlalchemy',
-        'openpyxl'
+        'openpyxl',
+        'pyarrow',
+        'requests',
+        'requests-aws4auth',
+        'boto3'
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
-        'Tableau': ['pantab', 'tableauhyperapi', 'tableau-builder==0.18'],
-        'Athena': ['pyathena', 'awswrangler', 'boto3']
+        'Athena': ['pyathena', 'awswrangler', 'boto3', 'requests-aws4auth', 'requests']
     }
 )
