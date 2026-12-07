@@ -41,7 +41,7 @@ class DataAPI:
     def __init__(self):
         pass
 
-    def get_data(self, dataset_specification: DatasetSpecification, metadata: Metadata | None) -> pd.DataFrame:
+    def get_data(self, dataset_specification: DatasetSpecification, metadata: Metadata | None = None) -> pd.DataFrame:
         validate_dataset_specification(dataset_specification)
 
         # IMPORTANT because we use the dataset specification for the purposes of quering
