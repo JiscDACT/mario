@@ -68,13 +68,3 @@ class MetadataAPI:
 
         return metadata
 
-
-
-def get_defaults(dataset_specification: DatasetSpecification):
-    specification = deepcopy(dataset_specification)
-    metadata = Metadata()
-    for item in specification.items:
-        item_metadata = Item()
-        item_metadata.name = item
-        metadata.add_item(item_metadata)
-    return metadata
