@@ -45,8 +45,7 @@ class Manifest(DatasetSpecification):
                                 default_value='CSV - Labelled'
                                 ),
             'onward_use_category': Attribute(int, allowed_values=[1, 2, 3]),
-            'onwardsUseCategory': Attribute(int, allowed_values=[1, 2, 3], deprecated=True, replace='onward_use_category'),
-            'jobCompleted': Attribute(str),
+            'job_completed': Attribute(str),
             'field_name_attribute': Attribute(str),
             'access_until': Attribute(str),
             'total': Attribute(str),

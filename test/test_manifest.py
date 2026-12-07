@@ -293,3 +293,10 @@ def test_year_scope_warns_when_metadata_scope_missing():
     )
 
 
+def test_add_normalises_name():
+    manifest = Manifest()
+    manifest.add_properties(
+        {"onwardUseCategory": 2}
+    )
+
+    assert manifest.get_property("onward_use_category") == 2

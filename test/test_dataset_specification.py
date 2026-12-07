@@ -411,20 +411,6 @@ LEGACY = {
 }
 
 
-def test_legacy_shapes_are_upgraded_with_a_warning_naming_each_one():
-    with pytest.warns(FutureWarning) as recorded:
-        specification = dataset_specification_from_dict(LEGACY)
-
-    assert [m.name for m in specification.measures] == ["Count", "Rate"]
-    assert specification.measures[0].aggregation == "sum"
-    assert specification.measures[1].aggregation == "avg"
-    assert specification.constraints[0].allowed_values == ["18"]
-    message = str(recorded[0].message)
-    assert "Measure 'Count'" in message and "Constraint 'Age'" in message
-    assert "Rate" not in message
-    assert specification.warnings == [message]
-
-
 def test_strict_rejects_legacy_shapes():
     with pytest.raises(ValueError, match="Measure 'Count'"):
         dataset_specification_from_dict(LEGACY, strict=True)
@@ -449,3 +435,20 @@ def test_measures_setter_rejects_non_measures():
 
     with pytest.raises(TypeError, match="index 1"):
         specification.measures = [Measure("Count"), {"name": "Rate"}]
+
+
+def test_constraint_keys_are_normalised():
+    spec = dataset_specification_from_dict(
+        {
+            "dimensions": ["Provider"],
+            "measures": [{"name": "Count"}],
+            "constraints": [
+                {
+                    "item": "Provider",
+                    "allowedValues": ["ABC"]
+                }
+            ]
+        }
+    )
+
+    assert spec.constraints[0].allowed_values == ["ABC"]

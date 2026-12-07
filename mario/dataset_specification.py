@@ -1,7 +1,7 @@
 import json
 import warnings
 
-from mario.base import Attribute, MarioBase
+from mario.base import Attribute, MarioBase, canonical_name
 
 VALID_AGGREGATIONS = ["sum", "avg", "mean", "min", "max", "count", "median"]
 
@@ -265,11 +265,6 @@ def dataset_specification_from_dict(d: dict, strict: bool = False) -> DatasetSpe
     A DatasetSpecification from the "dataset" section of a config.json, as a dict.
     Used for config.json itself and, in bypass mode, for the dataset the app names
     for a request.
-
-    This is the one place legacy shapes are upgraded (see ADR 0005): a measure given as a
-    bare string, and a constraint using `allowed_values` rather than `allowedValues`. Each
-    upgrade is reported in the specification's `warnings` and as a FutureWarning. With
-    `strict=True` a legacy shape raises ValueError instead.
     """
     dataset_specification = DatasetSpecification()
     dataset_specification.name = d.get('name', 'Dataset')
@@ -279,15 +274,12 @@ def dataset_specification_from_dict(d: dict, strict: bool = False) -> DatasetSpe
     legacy = []
     for idx, _constraint in enumerate(d.get('constraints') or []):
         constraint = Constraint()
-        if 'item' in _constraint:
-            constraint.item = _constraint['item']
-        if 'allowedValues' in _constraint:
-            constraint.allowed_values = _constraint['allowedValues']
-        elif 'allowed_values' in _constraint:
-            constraint.allowed_values = _constraint['allowed_values']
-            legacy.append(
-                f"Constraint '{_constraint.get('item', idx)}' uses 'allowed_values'; use 'allowedValues'"
-            )
+        constraint_data = {
+            canonical_name(k): v
+            for k, v in _constraint.items()
+        }
+        constraint.item = constraint_data.get("item")
+        constraint.allowed_values = constraint_data.get("allowed_values")
         dataset_specification.constraints.append(constraint)
     measures = []
     for _measure in d.get('measures') or []:

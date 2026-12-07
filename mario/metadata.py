@@ -43,7 +43,7 @@ class Item(MarioBase):
             'notes': Attribute(str),
             'complexity': Attribute(str),
             'datavalue': Attribute(str),
-            'identificationRisk': Attribute(str),
+            'identification_risk': Attribute(str),
             'sensitivity': Attribute(str),
             'special_category': Attribute(str),
             # Deprecated

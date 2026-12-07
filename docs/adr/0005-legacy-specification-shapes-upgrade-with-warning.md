@@ -5,7 +5,7 @@ This is a narrow exception to [ADR 0001](0001-no-migration-shims-in-2-0.md), whi
 The standard defines a **measure** as an object (`name` required, `aggregation` defaulting to `sum`) and a **constraint** as `item` plus `allowedValues`. Existing configurations and manifests in downstream projects use bare string measures and `allowed_values`. `dataset_specification_from_dict` (and so `_from_json` and the manifest equivalents) upgrades these shapes, and nowhere else does:
 
 - A string measure becomes `Measure(name)`, taking the default aggregation the standard defines. Nothing is invented.
-- `allowed_values` is read as `allowedValues`. Mario writes only `allowedValues`.
+- `allowedValues` is read as `allowed_values`. Mario writes only `allowed_values` (This follows platform ADR 0005: snake_case is canonical, input is tolerant, output is strict)
 - Each upgrade is appended to the specification's `warnings` and raised as a `FutureWarning` (not `DeprecationWarning`, which is hidden by default in applications). The message names each upgraded item.
 - `strict=True` raises `ValueError` instead. Mario's own tests run with `FutureWarning` as an error, so the library never depends on the legacy path.
 - Output is always the canonical form, so a saved specification does not preserve the legacy shape.

@@ -1,7 +1,23 @@
 import logging
+import re
 from typing import get_args, get_origin
 
 logger = logging.getLogger(__name__)
+
+
+def canonical_name(name: str) -> str:
+    name = name.replace("-", "_")
+
+    # FooBar -> Foo_Bar
+    name = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
+
+    # fooBAR -> foo_BAR
+    name = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+
+    name = re.sub(r"_+", "_", name)
+
+    return name.strip("_").lower()
+
 
 class Attribute:
     """
@@ -13,14 +29,12 @@ class Attribute:
                  default_value=None,
                  allowed_values=None,
                  deprecated=False,
-                 replace: str | None = None,
                  ):
         self.type = type
         self.default_value = default_value
         self.allowed_values = allowed_values
         self.required = required
         self.deprecated = deprecated
-        self.replace: str | None = replace
 
 
 class MarioBase:
@@ -37,13 +51,28 @@ class MarioBase:
             self.check_allowed_values
         ]
 
-    def set_property(self, name, value):
-        self._properties[name.lower()] = value
+    @property
+    def attributes(self) -> dict[str, Attribute]:
+        return self._attributes
 
-    def get_property(self, name):
-        if name.lower() in self._properties:
-            return self._properties[name.lower()]
-        return None
+    @attributes.setter
+    def attributes(self, value: dict[str, Attribute]) -> None:
+        """
+        Always store attributes using canonical snake_case names.
+        """
+        self._attributes = {
+            canonical_name(name): attr
+            for name, attr in value.items()
+        }
+
+    def set_property(self, name: str, value) -> None:
+        self._properties[canonical_name(name)] = value
+
+    def get_property(self, name: str):
+        return self._properties.get(canonical_name(name))
+
+    def has_property(self, name: str) -> bool:
+        return canonical_name(name) in self._properties
 
     def validate(self):
         for validator in self.validation:
@@ -118,12 +147,16 @@ class MarioBase:
         return self._properties
 
     def add_properties(self, source, exclude: list[str] | None = None):
-        for prop in source:
-            if exclude is None or prop not in exclude:
-                # Rename deprecated properties
-                if prop in self.attributes and self.attributes[prop] and self.attributes[prop].replace:
-                    replace = self.attributes[prop].replace
-                    logger.info(f"Replacing property '{prop}' with '{replace}'")
-                    self.set_property(replace, source[prop])
-                else:
-                    self.set_property(prop, source[prop])
+        excluded = {
+            canonical_name(item)
+            for item in exclude
+        } if exclude else set()
+
+        for prop_name, value in source.items():
+
+            canonical_prop = canonical_name(prop_name)
+
+            if canonical_prop in excluded:
+                continue
+
+            self.set_property(canonical_prop, value)
