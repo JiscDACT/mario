@@ -5,7 +5,6 @@ import json
 import logging
 import os
 import tempfile
-from copy import deepcopy
 
 import requests
 
@@ -14,7 +13,7 @@ from mario.dataset_specification import (
     DatasetSpecification,
     dataset_specification_to_json,
 )
-from mario.metadata import Item, Metadata, metadata_from_json
+from mario.metadata import metadata_from_json
 
 log = logging.getLogger(__name__)
 
