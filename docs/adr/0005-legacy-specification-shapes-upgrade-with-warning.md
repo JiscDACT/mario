@@ -2,7 +2,7 @@
 
 This is a narrow exception to [ADR 0001](0001-no-migration-shims-in-2-0.md), which forbids compatibility wrappers in 2.0 without a new ADR.
 
-The standard defines a **measure** as an object (`name` required, `aggregation` defaulting to `sum`) and a **constraint** as `item` plus `allowedValues`. Existing configurations and manifests in downstream projects use bare string measures and `allowed_values`. `dataset_specification_from_dict` (and so `_from_json` and the manifest equivalents) upgrades these shapes, and nowhere else does:
+The standard defines a **measure** as an object (`name` required, `aggregation` defaulting to `sum`). Existing configurations and manifests in downstream projects use bare string measures and `dataset_specification_from_dict` (and so `_from_json` and the manifest equivalents) upgrades these shapes, and nowhere else does:
 
 - A string measure becomes `Measure(name)`, taking the default aggregation the standard defines. Nothing is invented.
 - `allowedValues` is read as `allowed_values`. Mario writes only `allowed_values` (This follows platform ADR 0005: snake_case is canonical, input is tolerant, output is strict)
