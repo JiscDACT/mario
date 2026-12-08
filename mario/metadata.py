@@ -187,18 +187,15 @@ def remove_redundant_hierarchies(metadata: Metadata):
 def validate_metadata(dataset_specification: DatasetSpecification, metadata: Metadata) :
     """ Checks whether the metadata matches the specification"""
     not_included = []
-    fields = dataset_specification.items
 
-    for field in fields:
-        try:
-            metadata.get_metadata(field)
-        except ValueError:
+    for field in dataset_specification.items:
+        if metadata.get_metadata(field) is None:
             not_included.append(field)
 
-    if len(not_included) > 0:
+    if not_included:
         logger.error(dataset_specification.name + ": Some metadata is missing")
         logger.error(not_included)
         return False
-    else:
-        logger.info(dataset_specification.name + ": All metadata present")
-        return True
+
+    logger.info(dataset_specification.name + ": All metadata present")
+    return True

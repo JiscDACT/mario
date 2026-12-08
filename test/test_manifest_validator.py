@@ -4,7 +4,7 @@ import tempfile
 
 import pytest
 
-from mario.manifest import ManifestValidator
+from mario.manifest import ManifestValidator, manifest_from_dict
 from mario.metadata import Item, Metadata
 
 
@@ -61,6 +61,194 @@ def get_valid_manifest():
             }
         ]
     }
+
+
+class DummyMetadataItem:
+    def __init__(self, domain=None, years=None):
+        self._domain = domain
+        self._years = years
+
+    def get_property(self, name):
+        if name == "domain":
+            return self._domain
+        if name == "years":
+            return self._years
+        return None
+
+
+class DummyMetadata:
+    def __init__(self, items):
+        self.items = items
+
+    def get_metadata(self, name):
+        return self.items.get(name)
+
+
+def test_constraint_domain_validation_passes():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Gender": DummyMetadataItem(
+                    domain=["Male", "Female"]
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": [],
+            "measures": [],
+            "constraints": [
+                {
+                    "item": "Gender",
+                    "allowedValues": ["Male"],
+                }
+            ],
+        }
+    )
+
+    validator.check_constraint_domains(manifest)
+
+    assert validator.errors == []
+
+
+def test_constraint_domain_validation_fails_for_invalid_value():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Gender": DummyMetadataItem(
+                    domain=["Male", "Female"]
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": [],
+            "measures": [],
+            "constraints": [
+                {
+                    "item": "Gender",
+                    "allowedValues": ["Robot"],
+                }
+            ],
+        }
+    )
+
+    validator.check_constraint_domains(manifest)
+
+    assert any(
+        "Robot" in error
+        for error in validator.errors
+    )
+
+
+def test_constraint_domain_validation_fails_for_missing_metadata_item():
+    validator = ManifestValidator(
+        metadata=DummyMetadata({})
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": [],
+            "measures": [],
+            "constraints": [
+                {
+                    "item": "Gender",
+                    "allowedValues": ["Male"],
+                }
+            ],
+        }
+    )
+
+    validator.check_constraint_domains(manifest)
+
+    assert any(
+        "does not exist in metadata"
+        in error
+        for error in validator.errors
+    )
+
+
+def test_year_scope_allows_onwards_range():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years="2020/21 onwards"
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2022/23",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert validator.warnings == []
+
+
+def test_year_scope_warns_when_dimension_outside_scope():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years="2023/24 onwards"
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2021/22",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert any(
+        "not available for requested year"
+        in warning
+        for warning in validator.warnings
+    )
+
+
+def test_year_scope_warns_when_metadata_scope_missing():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem()
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2021/22",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert any(
+        "no metadata year scope"
+        in warning
+        for warning in validator.warnings
+    )
+
 
 def create_manifest_file(manifest):
     with tempfile.NamedTemporaryFile(
@@ -301,3 +489,207 @@ def test_year_scope_validation_valid():
     assert errors == []
     assert warnings == []
     os.remove(manifest_path)
+
+
+def test_year_scope_warns_for_explicit_year_list():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years=[2021, 2022]
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2024/25",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert any(
+        "not available for requested year"
+        in warning
+        for warning in validator.warnings
+    )
+
+
+def test_year_scope_warns_for_unrecognised_scope_format():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years="sometimes"
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2024/25",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert any(
+        "format is not recognised"
+        in warning
+        for warning in validator.warnings
+    )
+
+
+def test_year_scope_warns_for_invalid_metadata_scope_type():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years=123
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2024/25",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert any(
+        "neither a string nor a list"
+        in warning
+        for warning in validator.warnings
+    )
+
+def test_year_scope_allows_explicit_year_list():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years=[2021, 2022, 2024]
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2022/23",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert validator.warnings == []
+
+
+def test_constraint_domain_validation_reports_missing_item():
+    validator= ManifestValidator(
+        metadata=DummyMetadata({})
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": [],
+            "measures": [],
+            "constraints": [
+                {
+                    "allowedValues": ["Male"]
+                }
+            ],
+        }
+    )
+
+    validator.check_constraint_domains(manifest)
+
+    assert (
+        "Constraint at index 0 is missing 'item'"
+        in validator.errors
+    )
+
+
+def test_constrant_domain_validation_skips_items_without_domain():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Gender": DummyMetadataItem(
+                    domain=[]
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": [],
+            "measures": [],
+            "constraints": [
+                {
+                    "item": "Gender",
+                    "allowedValues": ["Robot"],
+                }
+            ],
+        }
+    )
+
+    validator.check_constraint_domains(manifest)
+
+    assert validator.errors == []
+
+
+def test_year_scope_ignores_dimension_missing_from_metadata():
+    validator = ManifestValidator(
+        metadata=DummyMetadata({})
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+            "years": "2024/25",
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert validator.errors == []
+    assert validator.warnings == []
+
+
+def test_year_scope_returns_when_no_years_specified():
+    validator = ManifestValidator(
+        metadata=DummyMetadata(
+            {
+                "Age": DummyMetadataItem(
+                    years="2020/21 onwards"
+                )
+            }
+        )
+    )
+
+    manifest = manifest_from_dict(
+        {
+            "dimensions": ["Age"],
+            "measures": [],
+        }
+    )
+
+    validator.check_year_scope(manifest)
+
+    assert validator.errors == []
+    assert validator.warnings == []
