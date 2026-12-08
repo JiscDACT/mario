@@ -260,3 +260,156 @@ def test_only_one_property_key_is_created():
     ]
 
     assert model.properties["academic_year_start"] == 2025
+
+
+# --------------------------------------------------------------------------
+# has_property
+# ---------------------------------------------------------------------------
+
+def test_has_property_accepts_multiple_naming_conventions():
+    model = ExampleModel()
+
+    model.set_property("academicYearStart", 2024)
+
+    assert model.has_property("academic_year_start")
+    assert model.has_property("academic-year-start")
+    assert model.has_property("AcademicYearStart")
+
+
+def test_has_property_returns_false_when_missing():
+    model = ExampleModel()
+
+    assert not model.has_property("academic_year_start")
+
+# ---------------------------------------------------------------------------
+# deprecated properties
+# ---------------------------------------------------------------------------
+
+class DeprecatedModel(MarioBase):
+    def __init__(self):
+        super().__init__()
+
+        self.attributes = {
+            "old_property": Attribute(
+                str,
+                deprecated=True,
+            ),
+        }
+
+
+def test_check_deprecated_reports_deprecated_properties():
+    model = DeprecatedModel()
+
+    model.check_deprecated()
+
+    assert (
+        "Property 'old_property' is deprecated"
+        in model.warnings
+    )
+
+# ---------------------------------------------------------------------------
+# required attributes supplied via class property
+# ---------------------------------------------------------------------------
+
+class PropertyBackedModel(MarioBase):
+    def __init__(self):
+        super().__init__()
+
+        self.attributes = {
+            "academic_year_start": Attribute(
+                int,
+                required=True,
+            )
+        }
+
+    @property
+    def academic_year_start(self):
+        return 2024
+
+
+def test_required_property_can_be_supplied_by_attribute():
+    model = PropertyBackedModel()
+
+    model.validate()
+
+    assert model.errors == []
+
+
+# ---------------------------------------------------------------------------
+# list type validation
+# ---------------------------------------------------------------------------
+
+class ListModel(MarioBase):
+    def __init__(self):
+        super().__init__()
+
+        self.attributes = {
+            "years": Attribute(list[int]),
+        }
+
+
+def test_list_type_validation_warns_when_value_is_not_a_list():
+    model = ListModel()
+
+    model.set_property(
+        "years",
+        "2024",
+    )
+
+    model.validate()
+
+    assert any(
+        "expected list" in warning
+        for warning in model.warnings
+    )
+
+
+def test_list_type_validation_warns_when_items_have_wrong_type():
+    model = ListModel()
+
+    model.set_property(
+        "years",
+        [2024, "2025"],
+    )
+
+    model.validate()
+
+    assert any(
+        "contains items that are not int"
+        in warning
+        for warning in model.warnings
+    )
+
+
+def test_list_type_validation_accepts_correct_type():
+    model = ListModel()
+
+    model.set_property(
+        "years",
+        [2024, 2025],
+    )
+
+    model.validate()
+
+    assert not any(
+        "expected list" in warning
+        or "contains items that are not int" in warning
+        for warning in model.warnings
+    )
+
+
+def test_list_type_validation_accepts_empty_list():
+    model = ListModel()
+
+    model.set_property(
+        "years",
+        [],
+    )
+
+    model.validate()
+
+    assert not any(
+        "contains items that are not int"
+        in warning
+        for warning in model.warnings
+    )

@@ -256,8 +256,6 @@ class DatasetSpecification(MarioBase):
                 self.errors.append(f"Constraint at index {idx!s} is missing 'item'")
             if not constraint.allowed_values:
                 self.errors.append(f"Constraint at index {idx!s} is missing 'allowedValues'")
-            elif len(constraint.allowed_values) == 0:
-                self.errors.append(f"Constraint at index {idx!s} has no allowedValues")
 
 
 def dataset_specification_from_json(file_path: str, strict: bool = False) -> DatasetSpecification:

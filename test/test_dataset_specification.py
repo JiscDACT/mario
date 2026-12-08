@@ -9,7 +9,7 @@ from mario.dataset_specification import (
     dataset_specification_from_dict,
     dataset_specification_from_json,
     dataset_specification_to_json,
-    get_year_starts,
+    get_year_starts, filter_measures,
 )
 from mario.manifest import manifest_from_dict
 
@@ -570,3 +570,163 @@ def test_years_deduplicates_equivalent_values():
     )
 
     assert ds.years == [2024]
+
+
+def test_validate_rejects_non_constraint_objects():
+    ds = DatasetSpecification()
+
+    ds.dimensions = ["Age"]
+    ds.measures = [Measure("Count")]
+    ds.constraints = ["not a constraint"]
+
+    ds.validate()
+
+    assert any(
+        "Constraint at index 0 must be an object"
+        in error
+        for error in ds.errors
+    )
+
+def test_validate_rejects_constraint_without_item():
+    ds = DatasetSpecification()
+
+    ds.dimensions = ["Age"]
+    ds.measures = [Measure("Count")]
+    ds.constraints = [
+        Constraint(
+            item=None,
+            allowed_values=["Male"],
+        )
+    ]
+
+    ds.validate()
+
+    assert any(
+        "missing 'item'"
+        in error
+        for error in ds.errors
+    )
+
+def test_validate_rejects_constraint_without_allowed_values():
+    ds = DatasetSpecification()
+
+    ds.dimensions = ["Age"]
+    ds.measures = [Measure("Count")]
+    ds.constraints = [
+        Constraint(
+            item="Gender",
+            allowed_values=None,
+        )
+    ]
+
+    ds.validate()
+
+    assert any(
+        "missing 'allowedValues'"
+        in error
+        for error in ds.errors
+    )
+
+
+def test_validate_rejects_measure_without_name():
+    ds = DatasetSpecification()
+
+    ds.dimensions = ["Age"]
+
+    measure = Measure("")
+    ds.measures = [measure]
+
+    ds.validate()
+
+    assert any(
+        "missing 'name'"
+        in error
+        for error in ds.errors
+    )
+
+
+def test_validate_requires_dimensions():
+    ds = DatasetSpecification()
+
+    ds.measures = [Measure("Count")]
+
+    ds.validate()
+
+    assert "No dimensions specified" in ds.errors
+
+
+def test_validate_requires_measures():
+    ds = DatasetSpecification()
+
+    ds.dimensions = ["Age"]
+
+    ds.validate()
+
+    assert "No measures specified" in ds.errors
+
+
+def test_contains_measure_accepts_string():
+    ds = DatasetSpecification()
+
+    ds.measures = [
+        Measure("Count"),
+    ]
+
+    assert ds.contains_measure("Count")
+    assert not ds.contains_measure("Rate")
+
+
+def test_contains_measure_accepts_measure_object():
+    ds = DatasetSpecification()
+
+    measure = Measure("Count")
+
+    ds.measures = [measure]
+
+    assert ds.contains_measure(measure)
+
+
+def test_filter_measures_removes_calculated_measures():
+    ds = DatasetSpecification()
+
+    ds.measures = [
+        Measure("Count"),
+        Measure(
+            "Double Count",
+            formula="[Count] * 2",
+        ),
+    ]
+
+    filtered = filter_measures(ds)
+
+    assert [
+        m.name
+        for m in filtered.measures
+    ] == ["Count"]
+
+
+def test_filter_measures_does_not_modify_source():
+    ds = DatasetSpecification()
+
+    ds.measures = [
+        Measure("Count"),
+        Measure(
+            "Double Count",
+            formula="[Count] * 2",
+        ),
+    ]
+
+    _ = filter_measures(ds)
+
+    assert len(ds.measures) == 2
+
+
+def test_years_accepts_mixed_string_and_integer_values():
+    ds = DatasetSpecification()
+
+    ds.set_property(
+        "years",
+        [2024, "2025/26"],
+    )
+
+    assert ds.years == [2024, 2025]
