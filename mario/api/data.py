@@ -38,25 +38,42 @@ class DataAPI:
     """
     BASE_URL = os.getenv('DATA_API_URL')
 
-    def __init__(self):
-        pass
+    def __init__(self, version=1):
+        self.api_version = version
 
     def get_data(self, dataset_specification: DatasetSpecification, metadata: Metadata | None = None) -> pd.DataFrame:
-        validate_dataset_specification(dataset_specification)
+        ds = deepcopy(dataset_specification)
 
-        # IMPORTANT because we use the dataset specification for the purposes of quering
+        validate_dataset_specification(ds)
+
+        # Remove all formula-based measures
+        ds = filter_measures(ds)
+
+        # In API v1, the Data API fails if 'transformations' is included.
+        if 'transformations' in ds.properties and self.api_version == 1:
+            ds.properties.pop('transformations')
+
+        # In API v1, the Data API fails if 'collection' is not included.
+        if 'collection' not in ds.properties and self.api_version == 1:
+            ds.set_property('collection', ds.name or 'dataset')
+
+        # IMPORTANT because we use the dataset specification for the purposes of querying
         # an API, we need to use the effective constraints which maps implied
         # constraints into actual constraint objects, as we do not rely
         # on the API implementation to map these.
-        payload = dataset_specification_to_json(dataset_specification, use_effective_constraints=True)
-        # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
-        #   that handles measures as a list of strings
-        payload['measures'] = [m['name'] for m in payload['measures']]
-        # TODO as of Nov 2026, the Data API doesn't know to handle onward_use
-        #  ... and the metadata seems to be wrong
-        payload.pop(DatasetSpecification.ONWARD_USE_CATEGORY, None)
+        payload = dataset_specification_to_json(ds, use_effective_constraints=True)
 
-        url = f"{self.BASE_URL}/v1/data/query"
+        # In API v1, the Data API uses the older DatasetSpecification
+        #   that handles measures as a list of strings
+        if self.api_version == 1:
+            payload['measures'] = [m['name'] for m in payload['measures']]
+
+        # In API v1, the Data API doesn't know to handle onward_use
+        #  ... and the metadata seems to be wrong
+        if self.api_version == 1:
+            payload.pop(DatasetSpecification.ONWARD_USE_CATEGORY, None)
+
+        url = f"{self.BASE_URL}/v{self.api_version!s}/data/query"
 
         # Run the query
         auth = get_auth()
