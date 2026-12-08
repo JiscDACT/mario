@@ -192,11 +192,28 @@ class DatasetSpecification(MarioBase):
 
     @property
     def years(self) -> list[int]:
-        _years = []
+        """
+        Converts a 'years' property into a list of integers
+        Examples:
+            "2024, 2025" -> [2024, 2025]
+            "2024/25" -> [2024]
+            ["2024/25", "2025/26"] -> [2024, 2025]
+            ["2024", "2024/25"] -> [2024]
+        """
+
         if DatasetSpecification.YEARS in self.properties:
-            _years = self.properties[DatasetSpecification.YEARS].split(',')
-            _years = [int(y.strip()[:4]) for y in _years]
-        return _years
+            normalised_years = []
+            if isinstance(self.properties[DatasetSpecification.YEARS], str):
+                years = self.properties[DatasetSpecification.YEARS].split(',')
+            else:
+                years = self.properties[DatasetSpecification.YEARS]
+            for year in years:
+                if isinstance(year, int):
+                    normalised_years.append(year)
+                else:
+                    normalised_years.append(int(year.strip()[:4]))
+            return list(dict.fromkeys(normalised_years))
+        return []
 
     def save(self, file_path: str):
         json_representation = {

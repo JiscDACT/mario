@@ -452,3 +452,121 @@ def test_constraint_keys_are_normalised():
     )
 
     assert spec.constraints[0].allowed_values == ["ABC"]
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("2024", [2024]),
+        ("2024,2025", [2024, 2025]),
+        ("2024, 2025", [2024, 2025]),
+        ("2024/25", [2024]),
+        ("2024/25,2025/26", [2024, 2025]),
+        ([2024], [2024]),
+        ([2024, 2025], [2024, 2025]),
+        (["2024"], [2024]),
+        (["2024", "2025"], [2024, 2025]),
+        (["2024/25"], [2024]),
+        (["2024/25", "2025/26"], [2024, 2025]),
+        (["2024", "2025/26"], [2024, 2025]),
+    ],
+)
+def test_years_normalises_to_year_start_integers(value, expected):
+    ds = DatasetSpecification()
+    ds.set_property("years", value)
+
+    assert ds.years == expected
+
+
+def test_years_returns_empty_list_when_not_set():
+    ds = DatasetSpecification()
+
+    assert ds.years == []
+
+
+def test_years_creates_effective_constraint():
+    ds = DatasetSpecification()
+
+    ds.set_property("years", "2024/25")
+
+    constraints = {
+        c.item: c.allowed_values
+        for c in ds.effective_constraints
+    }
+
+    assert constraints == {
+        "Academic year start": [2024]
+    }
+
+
+def test_years_constraint_uses_multiple_years():
+    ds = DatasetSpecification()
+
+    ds.set_property(
+        "years",
+        ["2023/24", "2024/25"],
+    )
+
+    constraints = {
+        c.item: c.allowed_values
+        for c in ds.effective_constraints
+    }
+
+    assert constraints == {
+        "Academic year start": [2023, 2024]
+    }
+
+
+def test_years_constraint_is_added_to_explicit_constraints():
+    ds = DatasetSpecification()
+
+    ds.constraints = []
+
+    ds.set_property(
+        "years",
+        "2024/25",
+    )
+
+    assert len(ds.effective_constraints) == 1
+
+    constraint = ds.effective_constraints[0]
+
+    assert constraint.item == "Academic year start"
+    assert constraint.allowed_values == [2024]
+
+
+def test_years_constraint_coexists_with_other_constraints():
+    ds = DatasetSpecification()
+
+    ds.constraints = [
+        Constraint(
+            item="Institution",
+            allowed_values=["1001"],
+        )
+    ]
+
+    ds.set_property(
+        "years",
+        "2024/25",
+    )
+
+    constraints = {
+        c.item: c.allowed_values
+        for c in ds.effective_constraints
+    }
+
+    assert constraints == {
+        "Institution": ["1001"],
+        "Academic year start": [2024],
+    }
+
+
+def test_years_deduplicates_equivalent_values():
+    ds = DatasetSpecification()
+
+    ds.set_property(
+        "years",
+        ["2024", "2024/25"],
+    )
+
+    assert ds.years == [2024]
