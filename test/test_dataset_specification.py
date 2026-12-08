@@ -9,7 +9,8 @@ from mario.dataset_specification import (
     dataset_specification_from_dict,
     dataset_specification_from_json,
     dataset_specification_to_json,
-    get_year_starts, filter_measures,
+    filter_measures,
+    get_year_starts,
 )
 from mario.manifest import manifest_from_dict
 
