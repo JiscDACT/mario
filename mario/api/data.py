@@ -11,6 +11,7 @@ from mario.api.metadata import MetadataAPI
 from mario.dataset_specification import (
     DatasetSpecification,
     dataset_specification_to_json,
+    filter_measures,
 )
 from mario.extract.csv import load_csv
 from mario.extract.data_extractor import Extractor
@@ -111,15 +112,6 @@ class DataAPI:
         log.info(f"Fetched {len(df)!s} rows from data API")
 
         return df
-
-
-def filter_measures(dataset_specification: DatasetSpecification) -> DatasetSpecification:
-    filtered = deepcopy(dataset_specification)
-    filtered.measures.clear()
-    for measure in dataset_specification.measures:
-        if not measure.formula:
-            filtered.measures.append(measure)
-    return filtered
 
 
 def validate_dataset_specification(dataset_specification: DatasetSpecification):

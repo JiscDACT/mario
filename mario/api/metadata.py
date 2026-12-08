@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import tempfile
+from copy import deepcopy
 
 import requests
 
@@ -12,6 +13,7 @@ from mario.api.aws import get_auth
 from mario.dataset_specification import (
     DatasetSpecification,
     dataset_specification_to_json,
+    filter_measures,
 )
 from mario.metadata import metadata_from_json
 
@@ -25,24 +27,29 @@ class MetadataAPI:
 
     BASE_URL = os.getenv('METADATA_API_URL')
 
-    def __init__(self):
-
+    def __init__(self, version: int = 1):
+        self.api_version = version
         self._metadata_cache = {}
         self._repository_cache = {}
 
     def get_metadata(self, dataset_specification: DatasetSpecification):
         log.info("Loading metadata from API")
+        ds = deepcopy(dataset_specification)
+        ds = filter_measures(ds)
 
-        cache_key = dataset_specification.get_property("path")
+        # In API v1, the MetaData API fails if 'collection' is not included.
+        if 'collection' not in ds.properties and self.api_version == 1:
+            ds.set_property('collection', ds.name or 'dataset')
+
+        cache_key = ds.get_property("path")
         if cache_key in self._metadata_cache:
             return self._metadata_cache[cache_key]
 
-        payload = dataset_specification_to_json(dataset_specification)
+        payload = dataset_specification_to_json(ds)
 
-        # TODO as of Nov 2026, the Data API uses the older DatasetSpecification
-        #   that handles measures as a list of strings
-        payload['measures'] = [m['name'] for m in payload['measures']]
-
+        # MetaData API v1 uses the older DatasetSpecification that handles measures as a list of strings
+        if self.api_version == 1:
+            payload['measures'] = [m['name'] for m in payload['measures']]
 
         url = f"{self.BASE_URL}/v1/metadata/specification"
 

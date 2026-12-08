@@ -1,5 +1,6 @@
 import json
 import warnings
+from copy import deepcopy
 
 from mario.base import Attribute, MarioBase, canonical_name
 
@@ -345,3 +346,17 @@ def dataset_specification_to_json(dataset_specification: DatasetSpecification, u
             json_representation[prop] = dataset_specification.get_property(prop.lower())
 
     return json_representation
+
+
+def filter_measures(dataset_specification: DatasetSpecification) -> DatasetSpecification:
+    """
+    Filters the measures in a dataset specification to only include non-calculated measures
+    :param dataset_specification:
+    :return: the dataset specification with the calculated measures removed
+    """
+    filtered = deepcopy(dataset_specification)
+    filtered.measures.clear()
+    for measure in dataset_specification.measures:
+        if not measure.formula:
+            filtered.measures.append(measure)
+    return filtered
