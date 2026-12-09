@@ -47,6 +47,21 @@ class Measure:
         self.formula: str | None = formula
         self.label: str | None = label
 
+    def __eq__(self, other) -> bool:
+        if self.name != other.name:
+            return False
+        if self.aggregation != other.aggregation:
+            return False
+        if self.round_to != other.round_to:
+            return False
+        if self.suppress_below != other.suppress_below:
+            return False
+        if self.formula != other.formula:
+            return False
+        if self.label != other.label:
+            return False
+        return True
+
     def to_dict(self) -> dict:
         d = {
             "name": self.name,
