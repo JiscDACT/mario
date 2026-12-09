@@ -19,6 +19,14 @@ class Constraint:
         self.item = item
         self.allowed_values = allowed_values
 
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, Constraint):
+            return False
+        return (
+                self.item == other.item
+                and set(self.allowed_values or []) == set(other.allowed_values or [])
+        )
+
 
 class Measure:
     """
