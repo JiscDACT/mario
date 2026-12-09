@@ -39,6 +39,23 @@ class Measure:
         self.formula: str | None = formula
         self.label: str | None = label
 
+    def to_dict(self) -> dict:
+        d = {
+            "name": self.name,
+            "aggregation": self.aggregation,
+        }
+        if self.round_to is not None:
+            d['round_to'] = str(self.round_to)
+        if self.suppress_below is not None:
+            d['suppress_below'] = str(self.suppress_below)
+        if self.formula is not None:
+            d['formula'] = self.formula
+        if self.label is not None:
+            d['label'] = self.label
+
+        return d
+
+
 
 class DatasetSpecification(MarioBase):
     """
@@ -335,15 +352,7 @@ def dataset_specification_to_json(dataset_specification: DatasetSpecification, u
         "name": dataset_specification.name,
         "dimensions": dataset_specification.dimensions,
         "measures": [
-            {
-                "name": measure.name,
-                "aggregation": measure.aggregation,
-                "round_to": measure.round_to if measure.round_to else None,
-                "suppress_below": measure.suppress_below if measure.suppress_below else None,
-                "formula": measure.formula if measure.formula else None,
-                "label": measure.label if measure.label else None,
-            }
-            for measure in dataset_specification.measures
+            measure.to_dict() for measure in dataset_specification.measures
         ],
         "constraints": [
             {
