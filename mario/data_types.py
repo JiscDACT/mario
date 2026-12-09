@@ -35,6 +35,10 @@ class LogicalDataType(Enum):
     def sql_type(self) -> str:
         return SQL_TYPES[self]
 
+    @property
+    def arrow_type(self) -> pa.DataType:
+        return ARROW_TYPES[self]
+
     @staticmethod
     def infer_logical_type(dtype: str) -> LogicalDataType:
         """
@@ -99,6 +103,16 @@ class TypeDefinition:
     def sql_type(self) -> str:
         return self.data_type.sql_type
 
+    @property
+    def arrow_type(self) -> pa.DataType:
+        if (
+                self.data_type == LogicalDataType.DECIMAL
+                and self.precision is not None
+        ):
+            return pa.decimal128(self.precision, self.scale)
+
+        return self.data_type.arrow_type
+
 
 FORMAT_TYPES = {
     "string": LogicalDataType.STRING,
@@ -127,6 +141,18 @@ PANDAS_TYPES = {
     LogicalDataType.DATE: "datetime64[ns]",
     LogicalDataType.DATETIME: "datetime64[ns]",
     LogicalDataType.VARBINARY: "string",
+}
+
+ARROW_TYPES = {
+    LogicalDataType.STRING: pa.string(),
+    LogicalDataType.INT: pa.int32(),
+    LogicalDataType.BIGINT: pa.int64(),
+    LogicalDataType.DOUBLE: pa.float64(),
+    LogicalDataType.BOOLEAN: pa.bool_(),
+    LogicalDataType.DATE: pa.date32(),
+    LogicalDataType.DATETIME: pa.timestamp("ns"),
+    LogicalDataType.VARBINARY: pa.binary(),
+    LogicalDataType.DECIMAL: pa.float64(),
 }
 
 SQL_TYPES = {
@@ -402,13 +428,18 @@ class DataTypeHandler:
             index=original.index,
         )
 
-    def get_type_definition(self, item: Item):
-        format_string = "string"
+    def get_type_definition(
+            self,
+            item: Item,
+            default_type: LogicalDataType = LogicalDataType.STRING,
+    ) -> TypeDefinition:
+        format_string = default_type.value
 
         if "data_type" in item.properties:
             logger.warning(
-                f'Item {item.name} uses the legacy "DATA_TYPE" '
-                f'attribute; use "format" instead in future'
+                'Item %s uses the legacy "DATA_TYPE" attribute; '
+                'use "format" instead in future',
+                item.name
             )
             format_string = item.get_property("DATA_TYPE")
 
@@ -416,28 +447,45 @@ class DataTypeHandler:
             format_string = item.get_property("format")
 
         try:
-            return self.parse_format(format_string=format_string)
+            return self.parse_format(format_string)
         except ValueError:
             logger.warning(
-                "Unknown format '%s' for item '%s', "
-                "defaulting to string",
+                "Unknown format '%s' for item '%s', defaulting to %s",
                 format_string,
                 item.name,
+                default_type.value,
             )
+            return self.parse_format(default_type.value)
 
-            return TypeDefinition(
-                LogicalDataType.STRING
-            )
-
-    def get_type_definitions(self):
+    def get_type_definitions(self, include_constraints: bool = True):
         column_definitions = {}
         if self.metadata is not None:
-            for item in self.dataset_specification.items:
+            items = self.dataset_specification.get_item_names(include_constraints=include_constraints, exclude_calculated=True)
+            for item in items:
+                default_type = LogicalDataType.STRING
+                if item in self.dataset_specification.measure_names:
+                    default_type = LogicalDataType.DOUBLE
                 meta = self.metadata.get_metadata(item)
                 if meta:
-                    column_definitions[meta.name] = self.get_type_definition(meta)
+                    column_definitions[meta.name] = self.get_type_definition(meta, default_type=default_type)
         self.column_definitions = column_definitions
         return column_definitions
+
+    def get_arrow_schema(self) -> pa.Schema:
+        """
+        Construct a PyArrow schema from the dataset's
+        declared metadata types.
+        """
+        definitions = self.get_type_definitions()
+
+        return pa.schema([
+            pa.field(
+                name,
+                definition.arrow_type,
+                nullable=True
+            )
+            for name, definition in definitions.items()
+        ])
 
     @staticmethod
     def parse_format(format_string: str) -> TypeDefinition:
