@@ -471,12 +471,15 @@ class DataTypeHandler:
         self.column_definitions = column_definitions
         return column_definitions
 
-    def get_arrow_schema(self) -> pa.Schema:
+    def get_arrow_schema(self, columns: list[str] | None = None) -> pa.Schema:
         """
-        Construct a PyArrow schema from the dataset's
+        Construct a PyArrow schema from the dataset specification's
         declared metadata types.
         """
         definitions = self.get_type_definitions()
+
+        if columns is not None:
+            definitions = {name: definitions[name] for name in columns}
 
         return pa.schema([
             pa.field(

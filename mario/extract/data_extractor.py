@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 import pandas as pd
 from pandas import DataFrame
 
+from mario.data_types import DataTypeHandler
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract import factory
 from mario.extract.configuration import Configuration
@@ -203,9 +204,23 @@ class DataExtractor:
         """
         if self._data is None:
             self.__extract__()
+        if self._data is None:
+            raise RuntimeError(
+                "Extractor returned no dataset"
+            )
 
         data = self._data.copy()
 
-        data.to_parquet(file_path, index=False)
+        handler = DataTypeHandler(
+            dataset_specification=self.dataset_specification,
+            metadata=self.metadata,
+            coerce_errors=self.configuration.coerce_errors,
+        )
+
+        schema = handler.get_arrow_schema(
+            columns=data.columns.tolist()
+        )
+
+        data.to_parquet(file_path, index=False, schema=schema)
 
 
