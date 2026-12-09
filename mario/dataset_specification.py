@@ -27,6 +27,12 @@ class Constraint:
                 and set(self.allowed_values or []) == set(other.allowed_values or [])
         )
 
+    def to_dict(self) -> dict:
+        return {
+            "item": self.item,
+            "allowed_values": self.allowed_values
+        }
+
 
 class Measure:
     """
