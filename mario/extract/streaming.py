@@ -2,6 +2,7 @@ import logging
 
 import pandas as pd
 
+from mario.data_types import DataTypeHandler
 from mario.dataset_specification import DatasetSpecification, Measure
 from mario.extract.configuration import Configuration
 from mario.extract.data_extractor import (
@@ -85,16 +86,32 @@ class StreamingDataExtractor(DataExtractor):
         options = OutputOptions(**kwargs)
         self.__build_query__()
 
+        handler = DataTypeHandler(
+            dataset_specification=self.dataset_specification,
+            metadata=self.metadata
+        )
+        schema = handler.get_arrow_schema()
+
         writer = None
         try:
             with execute_query(self.configuration, self._query, self.mapping,
                                options.chunk_size) as frames:
                 for df in frames:
+
+                    if set(df.columns) != set(schema.names):
+                        raise ValueError(
+                            f"DataFrame columns do not match Arrow schema. "
+                            f"Expected: {schema.names}, "
+                            f"Actual: {df.columns.tolist()}"
+                        )
+
+                    handler.enforce_schema(df)
+
                     if options.validate:
                         self.validate_data(allow_nulls=options.allow_nulls, data=df)
-                    table = pa.Table.from_pandas(df)
+                    table = pa.Table.from_pandas(df, schema=schema, preserve_index=False)
                     if writer is None:
-                        writer = pq.ParquetWriter(file_path, table.schema)
+                        writer = pq.ParquetWriter(file_path, schema)
 
                     writer.write_table(table)
         finally:
