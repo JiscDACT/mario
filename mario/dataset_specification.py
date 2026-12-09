@@ -394,14 +394,7 @@ def dataset_specification_to_json(dataset_specification: DatasetSpecification, u
             measure.to_dict() for measure in dataset_specification.measures
         ],
         "constraints": [
-            {
-                "item": constraint.item,
-                # TODO rename later
-                "allowedValues": (
-                    constraint.allowed_values
-                )
-            }
-            for constraint in _constraints
+            constraint.to_dict() for constraint in _constraints
         ]
     }
     for prop in dataset_specification.properties:
