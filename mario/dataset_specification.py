@@ -187,7 +187,11 @@ class DatasetSpecification(MarioBase):
         """
         return self.dimensions + self.measures
 
-    def get_item_names(self, include_constraints: bool = False, exclude_calculated: bool = False):
+    def get_item_names(
+            self,
+            include_constraints: bool = False,
+            exclude_calculated: bool = False
+    ) -> list[str]:
         """
         Returns the names of all items in the dataset specification.
 
@@ -197,15 +201,21 @@ class DatasetSpecification(MarioBase):
         measures with a formula are left out, leaving only the items
         that must exist in source data.
         """
-        items = set()
-        items.update(self.dimensions)
-        items.update(m.name for m in self.measures)
+        items = list(self.dimensions)
+
+        items.extend(
+            m.name
+            for m in self.measures
+            if not (exclude_calculated and m.formula)
+        )
+
         if include_constraints:
-            for constraint in self.effective_constraints:
-                items.add(constraint.item)
-        if exclude_calculated:
-            items.difference_update(m.name for m in self.measures if m.formula)
-        return items
+            items.extend(
+                constraint.item
+                for constraint in self.effective_constraints
+            )
+
+        return list(dict.fromkeys(items))
 
     @property
     def years(self) -> list[int]:
