@@ -470,30 +470,68 @@ class StreamingDataExtractor(DataExtractor):
         self.__build_query__()
         logger.info("Executing query")
 
-        writer = None
         connection = self.get_connection()
-        row_counter = 0
-        for df in pd.read_sql(self._query[0], connection, chunksize=options.chunk_size):
-            df = self.mapping.df_to_logical(df)
-            if options.validate or options.minimise or options.include_row_numbers:
-                self._data = df
-                if options.validate:
-                    self.validate_data(allow_nulls=options.allow_nulls)
-                if options.minimise:
-                    self.__minimise_data__()
-                    df = self._data
-                self._data = None
-                if options.include_row_numbers:
-                    df['row_number'] = range(row_counter, row_counter + len(df))
-                    row_counter += len(df)  # Update the counter
+        writer = None
 
-            table = pa.Table.from_pandas(df)
-            if writer is None:
-                writer = pq.ParquetWriter(file_path, table.schema)
+        try:
+            from mario.utils import get_arrow_schema
+            schema = get_arrow_schema(connection=connection, sql=self._query[0])
+            # Convert physical names to logical names using the
+            # existing FieldMapping implementation.
+            physical_names = schema.names
+            mapping_df = pd.DataFrame(columns=physical_names)
+            logical_names = self.mapping.df_to_logical(mapping_df).columns
+            schema = pa.schema([
+                field.with_name(logical_name)
+                for field, logical_name in zip(schema, logical_names)
+            ])
+            if options.include_row_numbers:
+                schema = schema.append(
+                    pa.field("row_number", pa.int64())
+                )
 
-            writer.write_table(table)
+            logger.info("inferred schema:" + schema.to_string())
 
-        writer.close()
+            row_counter = 0
+            for df in pd.read_sql(
+                    self._query[0],
+                    connection,
+                    params=self._query[1],
+                    chunksize=options.chunk_size,
+                    coerce_float=False,
+                    dtype_backend="pyarrow"
+            ):
+                df = self.mapping.df_to_logical(df)
+                if options.validate or options.minimise or options.include_row_numbers:
+                    try:
+                        self._data = df
+                        if options.validate:
+                            self.validate_data(allow_nulls=options.allow_nulls)
+                        if options.minimise:
+                            self.__minimise_data__()
+                            df = self._data
+                    finally:
+                        self._data = None
+                    if options.include_row_numbers:
+                        df['row_number'] = range(row_counter, row_counter + len(df))
+                        row_counter += len(df)  # Update the counter
+
+                table = pa.Table.from_pandas(
+                    df,
+                    schema=schema,
+                    preserve_index=False,
+                )
+
+                if writer is None:
+                    writer = pq.ParquetWriter(file_path, table.schema)
+
+                writer.write_table(table)
+
+        finally:
+            if writer is not None:
+                writer.close()
+
+            connection.close()
 
     def stream_sql_query_to_csv(self, file_path, query, connection, row_counter=0, **kwargs) -> int:
         from mario.query_builder import get_formatted_query
