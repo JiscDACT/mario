@@ -245,7 +245,7 @@ def test_dataset_to_json_can_use_effective_constraints():
     assert result["constraints"] == [
         {
             "item": "Onward use category 2",
-            "allowedValues": [1],
+            "allowed_values": [1],
         }
     ]
 
@@ -289,7 +289,7 @@ def test_dataset_roundtrip():
         "constraints": [
             {
                 "item": "Gender",
-                "allowedValues": ["Male"],
+                "allowed_values": ["Male"],
             }
         ],
         "onward_use": 2,
