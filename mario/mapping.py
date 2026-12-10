@@ -52,18 +52,20 @@ class Mapping:
     def for_specification(cls,
                     dataset_specification: DatasetSpecification,
                     metadata: Metadata | None = None,
-                    query_format: str | None = None) -> Mapping:
+                    query_format: str | None = None,
+                    include_constraints: bool = True,
+                    ) -> Mapping:
         """
         Maps every item the dataset specification uses, including those used
-        by constraints. Calculated measures are mapped but not required to
+        by constraints if needed. Calculated measures are mapped but not required to
         exist in the data source.
         """
         return cls(
             query_format=query_format,
-            items=sorted(dataset_specification.get_item_names(include_constraints=True)),
+            items=sorted(dataset_specification.get_item_names(include_constraints=include_constraints)),
             metadata=metadata,
             required=dataset_specification.get_item_names(
-                include_constraints=True, exclude_calculated=True
+                include_constraints=include_constraints, exclude_calculated=True
             ),
         )
 
