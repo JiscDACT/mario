@@ -13,7 +13,8 @@ from mario.dataset_specification import (
     dataset_specification_to_json,
     filter_measures,
 )
-from mario.extract.csv import load_csv
+from mario.extract.csv import CsvExtractor
+from mario.extract.configuration import Configuration
 from mario.extract.data_extractor import Extractor
 from mario.mapping import Mapping
 from mario.metadata import Metadata
@@ -64,15 +65,32 @@ class DataAPI:
         # on the API implementation to map these.
         payload = dataset_specification_to_json(ds, use_effective_constraints=True)
 
-        # In API v1, the Data API uses the older DatasetSpecification
-        #   that handles measures as a list of strings
+
         if self.api_version == 1:
+            # In API v1, the Data API uses the older DatasetSpecification
+            #   that handles measures as a list of strings
             payload['measures'] = [m['name'] for m in payload['measures']]
 
-        # In API v1, the Data API doesn't know to handle onward_use
-        #  ... and the metadata seems to be wrong
-        if self.api_version == 1:
-            payload.pop(DatasetSpecification.ONWARD_USE_CATEGORY, None)
+            # In API v1, the Data API required 'allowedValues' only, not 'allowed_values'
+            for constraint in payload.get('constraints', []):
+                if 'allowed_values' in constraint:
+                    constraint['allowedValues'] = constraint.pop('allowed_values')
+
+            # In API v1, the Data API only supports a limited set of properties, so we remove any others
+            api_v1_properties = [
+                "name",
+                "datasource",
+                "collection",
+                "description",
+                "scope",
+                "context",
+                "dimensions",
+                "measures",
+                "constraints",
+            ]
+            for prop in deepcopy(payload):
+                if prop not in api_v1_properties:
+                    payload.pop(prop, None)
 
         url = f"{self.BASE_URL}/v{self.api_version!s}/data/query"
 
@@ -102,11 +120,22 @@ class DataAPI:
            metadata = MetadataAPI().get_metadata(dataset_specification)
 
         # Load CSV into a dataframe
-        df = load_csv(
-            filepath_or_buffer=StringIO(response.text),
-            dataset_specification=dataset_specification,
+        extractor = CsvExtractor(
+            configuration=Configuration(
+                file_path=StringIO(response.text)
+            ),
+            dataset_specification=ds,
             metadata=metadata,
-            mapping=Mapping.for_specification(dataset_specification, metadata, 'snake_case')
+            mapping=Mapping.for_specification(
+                dataset_specification=ds,
+                metadata=metadata,
+                include_constraints=False,
+                query_format="snake_case",
+            ),
+        )
+
+        df = extractor.data_type_handler.enforce_schema(
+            extractor.read()
         )
 
         log.info(f"Fetched {len(df)!s} rows from data API")
