@@ -64,9 +64,8 @@ class Measure:
             return False
         if self.formula != other.formula:
             return False
-        if self.label != other.label:
-            return False
-        return True
+        return self.label == other.label
+
 
     def to_dict(self) -> dict:
         d = {

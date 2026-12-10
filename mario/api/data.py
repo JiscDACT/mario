@@ -13,8 +13,8 @@ from mario.dataset_specification import (
     dataset_specification_to_json,
     filter_measures,
 )
-from mario.extract.csv import CsvExtractor
 from mario.extract.configuration import Configuration
+from mario.extract.csv import CsvExtractor
 from mario.extract.data_extractor import Extractor
 from mario.mapping import Mapping
 from mario.metadata import Metadata
