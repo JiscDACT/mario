@@ -307,7 +307,11 @@ class SqlValidator(Validator):
             self.connection = self.__get_connection__(configuration.connection_string)
         self.schema = configuration.schema
         self.view = configuration.view
-        self.mapping = Mapping.for_specification(dataset_specification, metadata, configuration.query_format)
+        self.mapping = Mapping.for_specification(
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            query_format=configuration.query_format
+        )
         self.cached_column_values = {}
 
     def __get_column_name__(self, item: Item):
