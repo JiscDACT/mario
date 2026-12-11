@@ -1,0 +1,35 @@
+{
+  "name": "Superstore",
+  "description": "This is an example of a dataset definition",
+  "collection": "superstore",
+  "measures": [
+    {
+      "name": "Sales",
+      "aggregation": "sum"
+    },
+    {
+      "name": "Profit",
+      "aggregation": "sum"
+    },
+    {
+      "name": "Profit Ratio",
+      "aggregation": "mean",
+      "formula": "SUM([Profit])/SUM([Sales])"
+    },
+    {
+      "name": "Discount",
+      "aggregation": "mean"
+    }
+  ],
+  "dimensions": [
+    "Ship Mode",
+    "Ship Date",
+    "Country/Region",
+    "Region",
+    "State/Province",
+    "City",
+    "Postal Code",
+    "Category",
+    "Product Name"
+  ]
+}
