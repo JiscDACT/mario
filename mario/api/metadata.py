@@ -29,8 +29,6 @@ class MetadataAPI:
 
     def __init__(self, version: int = 1):
         self.api_version = version
-        self._metadata_cache = {}
-        self._repository_cache = {}
 
     def get_metadata(self, dataset_specification: DatasetSpecification):
         log.info("Loading metadata from API")
@@ -40,10 +38,6 @@ class MetadataAPI:
         # In API v1, the MetaData API fails if 'collection' is not included.
         if 'collection' not in ds.properties and self.api_version == 1:
             ds.set_property('collection', ds.name or 'dataset')
-
-        cache_key = ds.get_property("path")
-        if cache_key in self._metadata_cache:
-            return self._metadata_cache[cache_key]
 
         payload = dataset_specification_to_json(ds)
 
@@ -70,7 +64,6 @@ class MetadataAPI:
             file_name = f.name
 
         metadata = metadata_from_json(file_name)
-        self._metadata_cache[cache_key] = metadata
 
         return metadata
 
