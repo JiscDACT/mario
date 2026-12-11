@@ -578,3 +578,128 @@ def test_streaming_extractor_get_total_no_measures():
 
     with pytest.raises(ValueError):
         extractor.get_total(measure=Measure("Sales"))
+
+
+def test_get_data_frame_fails_when_extractor_returns_none():
+    class EmptyExtractor:
+        def extract(self):
+            return None
+
+    extractor = DataExtractor(
+        configuration=Configuration(),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+        extractor=EmptyExtractor(),
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Extractor returned no dataset",
+    ):
+        extractor.get_data_frame()
+
+
+def test_save_data_as_csv_with_compression(tmp_path):
+    extractor = DataExtractor(
+        configuration=Configuration(file_path=ORDERS_PATH),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+    )
+
+    path = tmp_path / "output.csv"
+
+    extractor.save_data_as_csv(
+        str(path),
+        compress_using_gzip=True,
+    )
+
+    compressed = tmp_path / "output.csv.gz"
+
+    assert compressed.exists()
+
+    df = pd.read_csv(compressed)
+
+    assert len(df) == 10194
+
+
+def test_save_data_as_parquet(tmp_path):
+    extractor = DataExtractor(
+        configuration=Configuration(file_path=ORDERS_PATH),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+    )
+
+    expected = extractor.get_data_frame()
+
+    path = tmp_path / "output.parquet"
+    extractor.save_data_as_parquet(str(path))
+
+    actual = pd.read_parquet(path)
+
+    assert list(actual.columns) == list(expected.columns)
+    assert len(actual) == len(expected)
+
+    assert round(actual["Sales"].sum(), 4) == round(
+        expected["Sales"].sum(), 4
+    )
+    assert round(actual["Profit"].sum(), 4) == round(
+        expected["Profit"].sum(), 4
+    )
+
+
+def test_save_data_as_parquet_fails_without_dataset(tmp_path):
+    class EmptyExtractor:
+        def extract(self):
+            return None
+
+    extractor = DataExtractor(
+        configuration=Configuration(),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+        extractor=EmptyExtractor(),
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Extractor returned no dataset",
+    ):
+        extractor.save_data_as_parquet(
+            str(tmp_path / "output.parquet")
+        )
+
+def test_data_extractor_only_extracts_once():
+    from unittest.mock import Mock
+
+    source = Mock()
+    source.extract.return_value = pd.DataFrame({
+        "Sales": [10, 20, 30],
+    })
+
+    extractor = DataExtractor(
+        configuration=Configuration(),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+        extractor=source,
+    )
+
+    first = extractor.get_data_frame()
+    second = extractor.get_data_frame()
+
+    assert first is second
+    source.extract.assert_called_once()
+
+
+def test_get_total_rejects_unknown_measure():
+    extractor = DataExtractor(
+        configuration=Configuration(file_path=ORDERS_PATH),
+        dataset_specification=DATASET,
+        metadata=METADATA,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="does not exist in dataset specification",
+    ):
+        extractor.get_total(
+            measure=Measure("Unknown")
+        )
