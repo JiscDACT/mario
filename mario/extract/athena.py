@@ -105,6 +105,7 @@ class AthenaDataExtractor(StreamingDataExtractor):
         cfg = self.configuration
 
         # 1. Run SQL via Wrangler
+        logger.info("Executing Athena query")
         qid = wr.athena.start_query_execution(
             sql=sql,
             database=cfg.schema,
@@ -114,6 +115,7 @@ class AthenaDataExtractor(StreamingDataExtractor):
         wr.athena.wait_query(qid)
 
         # 2. Get S3 CSV result path
+        logger.info("Athena query executed; locating S3 results CSV")
         client = boto3.client("athena")
         meta = client.get_query_execution(QueryExecutionId=qid)
         s3_uri = meta["QueryExecution"]["ResultConfiguration"]["OutputLocation"]
@@ -159,9 +161,11 @@ class AthenaDataExtractor(StreamingDataExtractor):
         s3_uri = self.run_query()
 
         # Download raw Athena CSV
+        logger.info(f"Downloading CSV from S3")
         wr.s3.download(path=s3_uri, local_file=file_path)
 
         # Rewrite header with Mapping
+        logger.info("Rewriting CSV header")
         try:
             rewrite_csv_header_with_mapping(file_path, self.mapping)
         except Exception:
@@ -170,6 +174,7 @@ class AthenaDataExtractor(StreamingDataExtractor):
             raise
 
         if options.compress_using_gzip:
+            logger.info("Compressing CSV using gzip")
             gz_path = gzip_file(file_path)
             # Delete original
             os.remove(file_path)
