@@ -76,6 +76,17 @@ class Item(MarioBase):
         return json_representation
 
 
+def item_from_json(json_representation: dict) -> Item:
+    item = Item()
+    item._name = json_representation['name']
+    item._description = json_representation['description']
+    for key, value in json_representation.items():
+        if key not in ['name', 'description']:
+            item.set_property(key, value)
+    return item
+
+
+
 class Metadata(Item):
 
     def __init__(self, name: str = 'Metadata'):
