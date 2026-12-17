@@ -1,3 +1,10 @@
+"""
+Utilities for reading data from S3, either from an S3 URI or an
+HTTPS temporary download URL. Header rows are mapped to their
+logical names and the remaining rows are streamed to (usually) a gzipped
+CSV file.
+"""
+
 import csv
 import gzip
 import logging
@@ -18,7 +25,6 @@ def rewrite_csv_header_from_s3_with_compression(
     mapping,
     gzip_output_path,
 ):
-    import gzip
     import io
     from contextlib import closing
     from urllib.parse import urlparse
@@ -74,7 +80,6 @@ def rewrite_csv_header_with_mapping_and_compression(
     mapping,
     gzip_output_path,
 ):
-    import gzip
 
     try:
         with open(local_path, "r", encoding="utf-8", newline="") as src, \
@@ -160,7 +165,7 @@ def rewrite_csv_header_with_mapping(
             mapping,
             gzip_output_path,
         )
-        return gzip_output_path
+        return str(gzip_output_path)
 
     if gzip_output_path is not None:
         rewrite_csv_header_with_mapping_and_compression(
@@ -168,13 +173,13 @@ def rewrite_csv_header_with_mapping(
             mapping=mapping,
             gzip_output_path=gzip_output_path,
         )
-        return gzip_output_path
+        return str(gzip_output_path)
 
     rewrite_csv_header_with_mapping_without_compression(
         local_path=source,
         mapping=mapping,
     )
-    return source
+    return str(source)
 
 
 def rewrite_csv_header_from_http_with_compression(
