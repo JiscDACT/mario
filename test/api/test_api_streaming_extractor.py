@@ -35,7 +35,7 @@ def test_save_data_as_csv_delegates_to_s3(
     Verify that Data API query results are passed to the
     shared S3 streaming implementation.
     """
-    s3_uri = "s3://test-bucket/results/query.csv"
+    s3_uri = "s3://test-bucket/results/query.csv"  # pii: allow
     output_path = tmp_path / "result.csv"
     expected_output = f"{output_path}.gz"
 
