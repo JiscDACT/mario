@@ -109,7 +109,7 @@ def test_partial_gzip_removed_on_csv_failure(
 def test_local_atomic_rewrite_preserves_original_on_replace_failure(
     tmp_path, monkeypatch, mapping, csv_bytes
 ):
-    import mario.mapping as module
+    import mario.extract.s3 as module
     source = tmp_path / "input.csv"
     source.write_bytes(csv_bytes)
 

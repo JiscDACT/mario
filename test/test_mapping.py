@@ -50,9 +50,9 @@ def test_rewrite_csv_header_removes_temp_file_on_failure(
         encoding="utf-8",
     )
 
-    import mario.mapping as mapping_module
+    import mario.extract.s3 as s3_module
+    original_mkstemp = s3_module.tempfile.mkstemp
 
-    original_mkstemp = mapping_module.tempfile.mkstemp
     temp_file_path = None
 
     def tracked_mkstemp(*args, **kwargs):
@@ -62,13 +62,13 @@ def test_rewrite_csv_header_removes_temp_file_on_failure(
         return fd, path
 
     monkeypatch.setattr(
-        mapping_module.tempfile,
+        s3_module.tempfile,
         "mkstemp",
         tracked_mkstemp,
     )
 
     monkeypatch.setattr(
-        mapping_module.os,
+        s3_module.os,
         "replace",
         lambda *_: (_ for _ in ()).throw(RuntimeError("replace failed"))
     )
