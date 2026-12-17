@@ -218,8 +218,19 @@ def test_constraint_domain_validation():
     assert "'Other' is not in domain of 'Sex'" in errors
     os.remove(manifest_path)
 
-@pytest.mark.parametrize("format_name",["csv","excel","excel pivot",
-        "parquet","csv codes only","excel codes only","parquet codes only"])
+@pytest.mark.parametrize(
+    "format_name",
+    [
+        "CSV - Labelled",
+        "CSV - Unlabelled",
+        "Text - Labelled",
+        "Text - Unlabelled",
+        "Excel",
+        "Excel - Pivot",
+        "Parquet - Labelled",
+        "Parquet - Unlabelled",
+    ],
+)
 def test_valid_formats(format_name):
     validator = get_validator()
     manifest = get_valid_manifest()
@@ -297,3 +308,24 @@ def test_year_scope_validation_valid():
     assert errors == []
     assert warnings == []
     os.remove(manifest_path)
+
+
+@pytest.mark.parametrize(
+    "format_name",
+    [
+        "csv",
+        "excel pivot",
+        "parquet codes only",
+    ],
+)
+def test_invalid_legacy_formats(format_name):
+    validator = get_validator()
+    manifest = get_valid_manifest()
+
+    manifest["format"] = format_name
+
+    manifest_path = create_manifest_file(manifest)
+
+    errors, warnings = validator.validate(manifest_path)
+
+    assert f"Unsupported format '{format_name}'" in errors
