@@ -234,16 +234,15 @@ def test_excel_builder_validation_disabled(excel_builder):
 
 
 import pytest
-from openpyxl import Workbook, load_workbook
 
 from mario.extract.excel import (
     get_header,
-    sheet_contains_column_name,
-    get_worksheet_containing_field,
     get_info_sheets,
     get_unique_values_for_workbook,
-    set_excel_active_sheet,
+    get_worksheet_containing_field,
     prepend_sheet_to_workbook,
+    set_excel_active_sheet,
+    sheet_contains_column_name,
 )
 
 
