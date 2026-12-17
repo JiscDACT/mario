@@ -17,6 +17,7 @@ setup(
     },
     include_package_data=True,
     install_requires=[
+        'awswrangler',
         'pandas',
         'pypika',
         'sqlalchemy',
@@ -28,6 +29,6 @@ setup(
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
-        'Athena': ['pyathena', 'awswrangler', 'boto3', 'requests-aws4auth', 'requests']
+        'Athena': ['pyathena']
     }
 )
