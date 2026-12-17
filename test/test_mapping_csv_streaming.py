@@ -7,7 +7,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from mario.mapping import Mapping, rewrite_csv_header_with_mapping
+from mario.extract.s3 import rewrite_csv_header_with_mapping
+from mario.mapping import Mapping
 
 
 @pytest.fixture

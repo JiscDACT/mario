@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from mario.mapping import rewrite_csv_header_with_mapping
+from mario.extract.s3 import rewrite_csv_header_with_mapping
 from mario.utils import gzip_file
 
 
@@ -218,6 +218,7 @@ def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
     monkeypatch,
 ):
     import mario.extract.athena as athena_module
+    import mario.extract.s3 as s3_module
 
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor
@@ -231,7 +232,7 @@ def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
     )
 
     monkeypatch.setattr(
-        athena_module.wr.s3,
+        s3_module.wr.s3,
         "download",
         lambda path, local_file: Path(local_file).write_text(
             "col1,col2\n"
@@ -244,7 +245,7 @@ def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
         raise RuntimeError("rewrite failed")
 
     monkeypatch.setattr(
-        athena_module,
+        s3_module,
         "rewrite_csv_header_with_mapping",
         explode,
     )
@@ -253,11 +254,10 @@ def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
 
     with pytest.raises(RuntimeError, match="rewrite failed"):
         extractor.save_data_as_csv(
-            file_path=str(csv_path),
+            str(csv_path),
             compress_using_gzip=False,
         )
 
-    # Downloaded file should have been cleaned up
     assert not csv_path.exists()
 
 
@@ -266,11 +266,11 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
     monkeypatch,
 ):
     import mario.extract.athena as athena_module
+    import mario.extract.s3 as s3_module
 
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor
     )
-
     extractor.mapping = DummyMapping()
 
     monkeypatch.setattr(
@@ -283,19 +283,18 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
     gz_path = tmp_path / "result.csv.gz"
 
     def fail_streaming(*args, **kwargs):
-        # Simulate a partially written gzip file
         gz_path.write_bytes(b"partial")
         raise RuntimeError("streaming failed")
 
     monkeypatch.setattr(
-        athena_module,
-        "rewrite_csv_header_with_mapping",
+        s3_module,
+        "rewrite_csv_header_from_s3_with_compression",
         fail_streaming,
     )
 
     with pytest.raises(RuntimeError, match="streaming failed"):
         extractor.save_data_as_csv(
-            file_path=str(csv_path),
+            str(csv_path),
             compress_using_gzip=True,
         )
 

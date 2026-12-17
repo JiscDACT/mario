@@ -1,5 +1,4 @@
 import logging
-import os
 import tempfile
 
 import awswrangler as wr
@@ -11,10 +10,11 @@ from mario.extract.csv import CsvExtractor
 from mario.extract.options import CsvOptions
 from mario.extract.query_builder import build_query
 from mario.extract.query_execution import ConnectionQueryExecutor
+from mario.extract.s3 import stream_csv_from_source
 from mario.extract.sql import SqlExtractor
 from mario.extract.sql_literals import interpolate_sql
 from mario.extract.streaming import StreamingDataExtractor
-from mario.mapping import Mapping, rewrite_csv_header_with_mapping
+from mario.mapping import Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -157,35 +157,9 @@ class AthenaDataExtractor(StreamingDataExtractor):
         logger.info("Running query")
         s3_uri = self.run_query()
 
-        gz_path = f"{file_path}.gz"
-
-        try:
-            if options.compress_using_gzip:
-                """
-                If writing to gzip, we can stream from the S3 URI directly
-                to the gzip output, saving temp storage space.
-                """
-                logger.info("Rewriting and compressing from S3 input stream")
-                return rewrite_csv_header_with_mapping(
-                    source=s3_uri,
-                    mapping=self.mapping,
-                    gzip_output_path=gz_path,
-                )
-
-            logger.info("Downloading CSV from S3")
-            wr.s3.download(
-                path=s3_uri,
-                local_file=file_path,
-            )
-
-            logger.info("Rewriting without compression")
-            return rewrite_csv_header_with_mapping(
-                source=file_path,
-                mapping=self.mapping,
-            )
-
-        except Exception:
-            for path in (file_path, gz_path):
-                if os.path.exists(path):
-                    os.remove(path)
-            raise
+        return stream_csv_from_source(
+            output_file_path=file_path,
+            source=s3_uri,
+            options=options,
+            mapping=self.mapping,
+        )
