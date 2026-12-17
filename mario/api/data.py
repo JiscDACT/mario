@@ -51,20 +51,11 @@ class DataAPI:
         # Remove all formula-based measures
         ds = filter_measures(ds)
 
-        # In API v1, the Data API fails if 'transformations' is included.
-        if 'transformations' in ds.properties and self.api_version == 1:
-            ds.properties.pop('transformations')
-
-        # In API v1, the Data API fails if 'collection' is not included.
-        if 'collection' not in ds.properties and self.api_version == 1:
-            ds.set_property('collection', ds.name or 'dataset')
-
         # IMPORTANT because we use the dataset specification for the purposes of querying
         # an API, we need to use the effective constraints which maps implied
         # constraints into actual constraint objects, as we do not rely
         # on the API implementation to map these.
         payload = dataset_specification_to_json(ds, use_effective_constraints=True)
-
 
         if self.api_version == 1:
             # In API v1, the Data API uses the older DatasetSpecification
@@ -75,6 +66,10 @@ class DataAPI:
             for constraint in payload.get('constraints', []):
                 if 'allowed_values' in constraint:
                     constraint['allowedValues'] = constraint.pop('allowed_values')
+
+            # In API v1, the Data API fails if 'collection' is not included.
+            if 'collection' not in ds.properties:
+                ds.set_property('collection', ds.name or 'dataset')
 
             # In API v1, the Data API only supports a limited set of properties, so we remove any others
             api_v1_properties = [
