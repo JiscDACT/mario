@@ -8,3 +8,4 @@ openpyxl
 pyathena
 awswrangler
 boto3
+pyarrow==17.0.0
