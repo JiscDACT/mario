@@ -9,6 +9,11 @@ import pytest
 from mario.mapping import rewrite_csv_header_with_field_mapping
 from mario.utils import gzip_file
 
+AWS_PROFILE = os.environ.get('AWS_PROFILE')
+AWS_ATHENA_RESULTS_DIR = os.environ.get('AWS_ATHENA_RESULTS_DIR')
+AWS_REGION = os.environ.get('AWS_REGION')
+
+
 
 class DummyMapping:
     as_logical = {
@@ -138,6 +143,9 @@ def test_save_data_as_csv_removes_source_after_successful_gzip(
     tmp_path,
     monkeypatch,
 ):
+    if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
+        pytest.skip("Skipping Athena test as AWS not configured")
+
     import mario.athena as athena_module
 
     # Create an instance without calling __init__
@@ -237,6 +245,7 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor
     )
+
     extractor.mapping = DummyMapping()
 
     monkeypatch.setattr(
@@ -245,46 +254,37 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
         lambda: "s3://dummy/result.csv",
     )
 
-    monkeypatch.setattr(
-        athena_module.wr.s3,
-        "download",
-        lambda path, local_file: Path(local_file).write_text(
-            "col1,col2\n"
-            "a,b\n",
-            encoding="utf-8",
-        ),
-    )
+    csv_path = tmp_path / "result.csv"
+    gz_path = tmp_path / "result.csv.gz"
 
-    def fail_gzip(*args, **kwargs):
-        output_path = str(tmp_path / "result.csv.gz")
+    def fail_streaming(*args, **kwargs):
+        # Verify the extractor passes the expected arguments.
+        assert kwargs["source"] == "s3://dummy/result.csv"
+        assert kwargs["field_mapping"] is extractor.mapping
+        assert kwargs["gzip_output_path"] == str(gz_path)
 
-        # simulate partially-written gzip
-        Path(output_path).write_bytes(b"partial")
+        # Simulate a partially written gzip file.
+        gz_path.write_bytes(b"partial")
 
-        if os.path.exists(output_path):
-            os.remove(output_path)
-
-        raise RuntimeError("gzip failed")
+        raise RuntimeError("streaming failed")
 
     monkeypatch.setattr(
         athena_module,
-        "gzip_file",
-        fail_gzip,
+        "rewrite_csv_header_with_field_mapping",
+        fail_streaming,
     )
 
-    csv_path = tmp_path / "result.csv"
-
-    with pytest.raises(RuntimeError, match="gzip failed"):
+    with pytest.raises(RuntimeError, match="streaming failed"):
         extractor.save_data_as_csv(
             file_path=str(csv_path),
             compress_using_gzip=True,
         )
 
-    # Original CSV should still exist because compression failed
-    assert csv_path.exists()
+    # The partially written gzip file must be removed.
+    assert not gz_path.exists()
 
-    # No stray gzip should remain
-    assert not (tmp_path / "result.csv.gz").exists()
+    # S3 streaming must not create a local uncompressed CSV.
+    assert not csv_path.exists()
 
 
 
