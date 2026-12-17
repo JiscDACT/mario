@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mario.mapping import rewrite_csv_header_with_fieldmapping
+from mario.mapping import rewrite_csv_header_with_field_mapping
 from mario.utils import gzip_file
 
 
@@ -27,7 +27,7 @@ def test_rewrite_csv_header_success(tmp_path):
         encoding="utf-8",
     )
 
-    rewrite_csv_header_with_fieldmapping(
+    rewrite_csv_header_with_field_mapping(
         str(csv_file),
         DummyMapping(),
     )
@@ -75,7 +75,7 @@ def test_rewrite_csv_header_removes_temp_file_on_failure(
     )
 
     with pytest.raises(RuntimeError, match="replace failed"):
-        rewrite_csv_header_with_fieldmapping(
+        rewrite_csv_header_with_field_mapping(
             str(csv_file),
             DummyMapping(),
         )
@@ -212,7 +212,7 @@ def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
 
     monkeypatch.setattr(
         athena_module,
-        "rewrite_csv_header_with_fieldmapping",
+        "rewrite_csv_header_with_field_mapping",
         explode,
     )
 
