@@ -124,37 +124,161 @@ class Mapping:
         return [self._as_logical.get(renames.get(h, h), renames.get(h, h)) for h in header]
 
 
-def rewrite_csv_header_with_mapping(local_path, mapping: Mapping):
-    """
-    Replace the first-line header in a CSV using field_mapping, but stream
-    all remaining lines without loading the file into memory.
-    """
-    # Create a temp file in the same directory (safer for atomic replace)
-    dir_name = str(os.path.dirname(local_path))
+def rewrite_csv_header_from_s3_with_compression(
+    source,
+    mapping,
+    gzip_output_path,
+):
+    import gzip
+    import io
+    from contextlib import closing
+    from urllib.parse import urlparse
+
+    import boto3
+
+    parsed = urlparse(source)
+
+    bucket = parsed.netloc
+    key = parsed.path.lstrip("/")
+
+    s3 = boto3.client("s3")
+
+    try:
+        response = s3.get_object(
+            Bucket=bucket,
+            Key=key,
+        )
+
+        with closing(response["Body"]) as body, io.TextIOWrapper(
+            body,
+            encoding="utf-8",
+            newline="",
+        ) as src, gzip.open(
+            gzip_output_path,
+            "wt",
+            encoding="utf-8",
+            newline="",
+        ) as dst:
+
+            reader = csv.reader(src)
+            writer = csv.writer(
+                dst,
+                quoting=csv.QUOTE_MINIMAL,
+            )
+
+            physical_header = next(reader)
+            logical_header = mapping.to_logical_names(physical_header, require_all=False)
+
+            writer.writerow(logical_header)
+
+            for row in reader:
+                writer.writerow(row)
+
+    except Exception:
+        if os.path.exists(gzip_output_path):
+            os.remove(gzip_output_path)
+        raise
+
+    return gzip_output_path
+
+
+def rewrite_csv_header_with_mapping_and_compression(
+    local_path,
+    mapping,
+    gzip_output_path,
+):
+    import gzip
+
+    try:
+        with open(local_path, "r", encoding="utf-8", newline="") as src, \
+                gzip.open(gzip_output_path, "wt", encoding="utf-8", newline="") as dst:
+
+            reader = csv.reader(src)
+            writer = csv.writer(dst, quoting=csv.QUOTE_MINIMAL)
+
+            physical_header = next(reader)
+            logical_header = mapping.to_logical_names(physical_header, require_all=False)
+            writer.writerow(logical_header)
+
+            for row in reader:
+                writer.writerow(row)
+
+    except Exception:
+        if os.path.exists(gzip_output_path):
+            os.remove(gzip_output_path)
+        raise
+
+    return gzip_output_path
+
+
+def rewrite_csv_header_with_mapping_without_compression(
+        local_path,
+        mapping,
+):
+    dir_name = os.path.dirname(local_path)
     fd, temp_path = tempfile.mkstemp(dir=dir_name)
     os.close(fd)
 
     try:
         with open(local_path, "r", encoding="utf-8", newline="") as src, \
-             open(temp_path, "w", encoding="utf-8", newline="") as dst:
+                open(temp_path, "w", encoding="utf-8", newline="") as dst:
 
             reader = csv.reader(src)
             writer = csv.writer(dst, quoting=csv.QUOTE_MINIMAL)
 
-            # --- Read & rewrite only the first line ---
             physical_header = next(reader)
             logical_header = mapping.to_logical_names(physical_header, require_all=False)
             writer.writerow(logical_header)
 
-            # --- Stream the rest unchanged ---
             for row in reader:
                 writer.writerow(row)
 
-        # Atomic replace of original file
         os.replace(temp_path, local_path)
 
     except Exception:
         if os.path.exists(temp_path):
             os.remove(temp_path)
         raise
+
+    return local_path
+
+
+def rewrite_csv_header_with_mapping(
+    source,
+    mapping,
+    gzip_output_path=None,
+):
+    """
+    Rewrite CSV headers using the supplied field mapping.
+
+    If source is an S3 URI:
+        Stream the source directly from S3 into a local gzip file.
+
+    If source is a local path:
+        With gzip_output_path, write a compressed CSV.
+        Otherwise, atomically rewrite the local CSV.
+    """
+    if str(source).startswith("s3://"):
+        if gzip_output_path is None:
+            raise ValueError(
+                "gzip_output_path is required for S3 sources"
+            )
+
+        return rewrite_csv_header_from_s3_with_compression(
+            source,
+            mapping,
+            gzip_output_path,
+        )
+
+    if gzip_output_path is not None:
+        return rewrite_csv_header_with_mapping_and_compression(
+            local_path=source,
+            mapping=mapping,
+            gzip_output_path=gzip_output_path,
+        )
+
+    return rewrite_csv_header_with_mapping_without_compression(
+        local_path=source,
+        mapping=mapping,
+    )
 

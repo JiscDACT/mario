@@ -15,7 +15,6 @@ from mario.extract.sql import SqlExtractor
 from mario.extract.sql_literals import interpolate_sql
 from mario.extract.streaming import StreamingDataExtractor
 from mario.mapping import Mapping, rewrite_csv_header_with_mapping
-from mario.utils import gzip_file
 
 logger = logging.getLogger(__name__)
 
@@ -158,26 +157,45 @@ class AthenaDataExtractor(StreamingDataExtractor):
         options = CsvOptions(**kwargs)
 
         # Run query and get output location
+        logger.info("Running query")
         s3_uri = self.run_query()
 
-        # Download raw Athena CSV
-        logger.info(f"Downloading CSV from S3")
-        wr.s3.download(path=s3_uri, local_file=file_path)
-
-        # Rewrite header with Mapping
-        logger.info("Rewriting CSV header")
         try:
-            rewrite_csv_header_with_mapping(file_path, self.mapping)
+            if options.compress_using_gzip:
+                """
+                If writing to gzip, we can stream from the S3 URI directly
+                to the gzip output, saving temp storage space.
+                """
+                gz_path = f"{file_path}.gz"
+
+                logger.info("Rewriting and compressing from S3 input stream")
+                rewrite_csv_header_with_mapping(
+                    source=s3_uri,
+                    mapping=self.mapping,
+                    gzip_output_path=gz_path,
+                )
+
+                os.remove(file_path)
+                return gz_path
+
+            logger.info("Downloading CSV from S3")
+            wr.s3.download(path=s3_uri, local_file=file_path)
+
+            logger.info("Rewriting without compression")
+            rewrite_csv_header_with_mapping(
+                file_path,
+                self.mapping,
+            )
+
+            return file_path
+
         except Exception:
+            logger.info("Removing temp files")
             if os.path.exists(file_path):
                 os.remove(file_path)
+
+            gz_path = f"{file_path}.gz"
+            if os.path.exists(gz_path):
+                os.remove(gz_path)
+
             raise
-
-        if options.compress_using_gzip:
-            logger.info("Compressing CSV using gzip")
-            gz_path = gzip_file(file_path)
-            # Delete original
-            os.remove(file_path)
-            return gz_path
-
-        return file_path
