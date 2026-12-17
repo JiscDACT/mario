@@ -3,6 +3,7 @@
 import gzip
 import os
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -132,17 +133,26 @@ def test_gzip_file_removes_partial_output_on_failure(
     assert not os.path.exists(output_path)
 
 
-def test_save_data_as_csv_removes_source_after_successful_gzip(
+def test_save_data_as_csv_streams_from_s3_without_local_csv(
     tmp_path,
     monkeypatch,
 ):
-    import mario.extract.athena as athena_module
+    import csv
+    import io
 
-    # Create an instance without calling __init__
+    import boto3
+
+    import mario.extract.athena as athena_module
+    from mario.mapping import Mapping
+
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor
     )
-    extractor.mapping = DummyMapping()
+
+    extractor.mapping = Mapping(
+        query_format="snake_case",
+        items=["Column 1", "Column 2"],
+    )
 
     monkeypatch.setattr(
         extractor,
@@ -150,14 +160,32 @@ def test_save_data_as_csv_removes_source_after_successful_gzip(
         lambda: "s3://dummy/result.csv",
     )
 
+    csv_content = (
+        b"column_1,column_2\n"
+        b"a,b\n"
+        b"c,d\n"
+    )
+
+    s3_client = Mock()
+    s3_client.get_object.return_value = {
+        "Body": io.BytesIO(csv_content),
+    }
+
+    monkeypatch.setattr(
+        boto3,
+        "client",
+        lambda service: s3_client,
+    )
+
+    def unexpected_download(*args, **kwargs):
+        raise AssertionError(
+            "Compressed extraction must not download the CSV"
+        )
+
     monkeypatch.setattr(
         athena_module.wr.s3,
         "download",
-        lambda path, local_file: Path(local_file).write_text(
-            "col1,col2\n"
-            "a,b\n",
-            encoding="utf-8",
-        ),
+        unexpected_download,
     )
 
     csv_path = tmp_path / "result.csv"
@@ -167,15 +195,22 @@ def test_save_data_as_csv_removes_source_after_successful_gzip(
         compress_using_gzip=True,
     )
 
-    assert os.path.exists(gz_path)
-
-    # Original should have been deleted
+    assert gz_path == f"{csv_path}.gz"
     assert not csv_path.exists()
 
-    with gzip.open(gz_path, "rt") as f:
-        contents = f.read()
+    with gzip.open(gz_path, "rt", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
 
-    assert "Column 1,Column 2" in contents
+    assert rows == [
+        ["Column 1", "Column 2"],
+        ["a", "b"],
+        ["c", "d"],
+    ]
+
+    s3_client.get_object.assert_called_once_with(
+        Bucket="dummy",
+        Key="result.csv",
+    )
 
 
 def test_save_data_as_csv_removes_downloaded_file_if_header_rewrite_fails(
@@ -235,6 +270,7 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
     extractor = athena_module.AthenaDataExtractor.__new__(
         athena_module.AthenaDataExtractor
     )
+
     extractor.mapping = DummyMapping()
 
     monkeypatch.setattr(
@@ -243,46 +279,28 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
         lambda: "s3://dummy/result.csv",
     )
 
-    monkeypatch.setattr(
-        athena_module.wr.s3,
-        "download",
-        lambda path, local_file: Path(local_file).write_text(
-            "col1,col2\n"
-            "a,b\n",
-            encoding="utf-8",
-        ),
-    )
+    csv_path = tmp_path / "result.csv"
+    gz_path = tmp_path / "result.csv.gz"
 
-    def fail_gzip(*args, **kwargs):
-        output_path = str(tmp_path / "result.csv.gz")
-
-        # simulate partially-written gzip
-        Path(output_path).write_bytes(b"partial")
-
-        if os.path.exists(output_path):
-            os.remove(output_path)
-
-        raise RuntimeError("gzip failed")
+    def fail_streaming(*args, **kwargs):
+        # Simulate a partially written gzip file
+        gz_path.write_bytes(b"partial")
+        raise RuntimeError("streaming failed")
 
     monkeypatch.setattr(
         athena_module,
-        "gzip_file",
-        fail_gzip,
+        "rewrite_csv_header_with_mapping",
+        fail_streaming,
     )
 
-    csv_path = tmp_path / "result.csv"
-
-    with pytest.raises(RuntimeError, match="gzip failed"):
+    with pytest.raises(RuntimeError, match="streaming failed"):
         extractor.save_data_as_csv(
             file_path=str(csv_path),
             compress_using_gzip=True,
         )
 
-    # Original CSV should still exist because compression failed
-    assert csv_path.exists()
-
-    # No stray gzip should remain
-    assert not (tmp_path / "result.csv.gz").exists()
+    assert not gz_path.exists()
+    assert not csv_path.exists()
 
 
 

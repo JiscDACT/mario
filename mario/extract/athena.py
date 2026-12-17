@@ -144,21 +144,20 @@ class AthenaDataExtractor(StreamingDataExtractor):
 
     def save_data_as_csv(self, file_path: str, **kwargs):
         """
-        Athena doesn't support streaming, but natively saves CSV files
-        in S3 as output, so we really don't need to do anything else
-        other than run the query and download the results from S3
-        :param file_path:
-        :param kwargs:
-        :return:
-        """
-        import awswrangler as wr
+        Execute the Athena query and save its result as CSV.
 
-        # Parse options
+        Compressed output streams directly from S3 into a local
+        gzip file, avoiding an intermediate uncompressed CSV.
+
+        Uncompressed output downloads the CSV and atomically
+        rewrites its headers.
+        """
         options = CsvOptions(**kwargs)
 
-        # Run query and get output location
         logger.info("Running query")
         s3_uri = self.run_query()
+
+        gz_path = f"{file_path}.gz"
 
         try:
             if options.compress_using_gzip:
@@ -166,36 +165,27 @@ class AthenaDataExtractor(StreamingDataExtractor):
                 If writing to gzip, we can stream from the S3 URI directly
                 to the gzip output, saving temp storage space.
                 """
-                gz_path = f"{file_path}.gz"
-
                 logger.info("Rewriting and compressing from S3 input stream")
-                rewrite_csv_header_with_mapping(
+                return rewrite_csv_header_with_mapping(
                     source=s3_uri,
                     mapping=self.mapping,
                     gzip_output_path=gz_path,
                 )
 
-                os.remove(file_path)
-                return gz_path
-
             logger.info("Downloading CSV from S3")
-            wr.s3.download(path=s3_uri, local_file=file_path)
-
-            logger.info("Rewriting without compression")
-            rewrite_csv_header_with_mapping(
-                file_path,
-                self.mapping,
+            wr.s3.download(
+                path=s3_uri,
+                local_file=file_path,
             )
 
-            return file_path
+            logger.info("Rewriting without compression")
+            return rewrite_csv_header_with_mapping(
+                source=file_path,
+                mapping=self.mapping,
+            )
 
         except Exception:
-            logger.info("Removing temp files")
-            if os.path.exists(file_path):
-                os.remove(file_path)
-
-            gz_path = f"{file_path}.gz"
-            if os.path.exists(gz_path):
-                os.remove(gz_path)
-
+            for path in (file_path, gz_path):
+                if os.path.exists(path):
+                    os.remove(path)
             raise
