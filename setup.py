@@ -20,7 +20,8 @@ setup(
         'pandas',
         'pypika',
         'sqlalchemy',
-        'openpyxl'
+        'openpyxl',
+        'numpy>=2.0'
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
