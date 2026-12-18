@@ -238,6 +238,11 @@ class DataTypeHandler:
 
             data_type = type_definition.data_type
             original = df[col]
+
+            # Fast path: avoid unnecessary conversion and allocation.
+            if self._is_schema_compliant_dtype(original, type_definition):
+                continue
+
             if data_type not in TEXT_TYPES:
                 original = self._blank_to_null(original)
             if data_type == LogicalDataType.DECIMAL and type_definition.precision is not None:
@@ -286,12 +291,68 @@ class DataTypeHandler:
         return converted.mask(has_time).dt.normalize()
 
     @staticmethod
+    def _is_schema_compliant_dtype(
+            series: pd.Series,
+            type_definition: TypeDefinition,
+    ) -> bool:
+        """
+        Returns True when the existing dtype guarantees that no conversion
+        or additional value validation is required.
+
+        Constrained types are only skipped when their dtype also guarantees
+        the declared constraints.
+        """
+        dtype = series.dtype
+        data_type = type_definition.data_type
+
+        if data_type == LogicalDataType.STRING:
+            return (
+                    isinstance(dtype, pd.StringDtype)
+                    and type_definition.length is None
+            )
+
+        if data_type == LogicalDataType.INT:
+            return dtype == pd.Int32Dtype()
+
+        if data_type == LogicalDataType.BIGINT:
+            return dtype == pd.Int64Dtype()
+
+        if data_type == LogicalDataType.DOUBLE:
+            return dtype == np.dtype("float64")
+
+        if data_type == LogicalDataType.BOOLEAN:
+            return dtype == pd.BooleanDtype()
+
+        if data_type == LogicalDataType.DATETIME:
+            return dtype == np.dtype("datetime64[ns]")
+
+        if data_type == LogicalDataType.DECIMAL:
+            if type_definition.precision is None:
+                return dtype == np.dtype("float64")
+
+            return dtype == pd.ArrowDtype(
+                type_definition.arrow_type
+            )
+
+        return False
+
+    @staticmethod
     def _blank_to_null(series: pd.Series) -> pd.Series:
-        """Empty and whitespace-only text is a missing value, not a conversion failure"""
-        if not (pd.api.types.is_string_dtype(series) or pd.api.types.is_object_dtype(series)):
+        if not (
+                pd.api.types.is_string_dtype(series)
+                or pd.api.types.is_object_dtype(series)
+        ):
             return series
-        blank = series.map(lambda v: isinstance(v, str) and not v.strip())
-        return series.mask(blank.astype(bool))
+
+        if pd.api.types.is_object_dtype(series):
+            # Preserve mixed object columns without converting numbers to strings.
+            blank = series.map(
+                lambda v: isinstance(v, str) and not v.strip()
+            )
+        else:
+            blank = series.str.fullmatch(r"\s*").fillna(False)
+
+        return series.mask(blank)
 
     def _check(self, col: str, original: pd.Series, failed: pd.Series,
                reason: str = "cannot be converted to its declared type"):

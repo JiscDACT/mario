@@ -1,6 +1,8 @@
 from decimal import Decimal
 
+import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pytest
 
 from mario.data_types import (
@@ -556,3 +558,336 @@ def test_non_blank_invalid_values_still_raise():
         _enforce(["3", " ", "x"], "int")
 
 
+# ============================================================================
+# enforce_schema - dtype fast path
+# ============================================================================
+
+@pytest.mark.parametrize(
+    "fmt,series",
+    [
+        (
+            "string",
+            pd.Series(["a", "b", None], dtype="string"),
+        ),
+        (
+            "int",
+            pd.Series([1, 2, None], dtype="Int32"),
+        ),
+        (
+            "bigint",
+            pd.Series([1, 2, None], dtype="Int64"),
+        ),
+        (
+            "double",
+            pd.Series([1.5, 2.5, np.nan], dtype="float64"),
+        ),
+        (
+            "boolean",
+            pd.Series([True, False, None], dtype="boolean"),
+        ),
+        (
+            "datetime",
+            pd.Series(
+                pd.to_datetime(
+                    ["2024-01-01", "2024-01-02", None]
+                ).as_unit("ns")
+            ),
+        ),
+        (
+            "decimal",
+            pd.Series([1.5, 2.5, np.nan], dtype="float64"),
+        ),
+        (
+            "decimal(10,2)",
+            pd.Series(
+                [Decimal("1.23"), Decimal("4.56"), None],
+                dtype=pd.ArrowDtype(pa.decimal128(10, 2)),
+            ),
+        ),
+    ],
+)
+def test_enforce_schema_skips_compliant_dtype(fmt, series):
+    item = create_item("value", {"format": fmt})
+    handler = create_type_handler([item])
+
+    df = pd.DataFrame({"value": series})
+    original = df["value"].copy()
+
+    definition = handler.get_type_definition(item)
+
+    assert handler._is_schema_compliant_dtype(
+        df["value"], definition
+    )
+
+    result = handler.enforce_schema(df)
+
+    assert result is df
+
+    pd.testing.assert_series_equal(
+        result["value"],
+        original,
+    )
+
+    assert handler.coerced_counts == {}
+
+
+@pytest.mark.parametrize(
+    "fmt,series,expected_dtype",
+    [
+        (
+            "int",
+            pd.Series([1, 2], dtype="int32"),
+            "Int32",
+        ),
+        (
+            "int",
+            pd.Series([1, 2], dtype="int64"),
+            "Int32",
+        ),
+        (
+            "bigint",
+            pd.Series([1, 2], dtype="int64"),
+            "Int64",
+        ),
+        (
+            "bigint",
+            pd.Series([1, 2], dtype="Int32"),
+            "Int64",
+        ),
+        (
+            "double",
+            pd.Series([1.5, 2.5], dtype="float32"),
+            "float64",
+        ),
+        (
+            "boolean",
+            pd.Series([True, False], dtype="bool"),
+            "boolean",
+        ),
+        (
+            "string",
+            pd.Series(["a", "b"], dtype="object"),
+            "string",
+        ),
+    ],
+)
+def test_enforce_schema_converts_noncompliant_dtype(
+    fmt, series, expected_dtype
+):
+    item = create_item("value", {"format": fmt})
+    handler = create_type_handler([item])
+
+    df = pd.DataFrame({"value": series})
+    original_array = df["value"].array
+
+    result = handler.enforce_schema(df)
+
+    assert str(result["value"].dtype) == expected_dtype
+    assert result["value"].array is not original_array
+    assert result["value"].tolist() == series.tolist()
+    assert handler.coerced_counts == {}
+
+
+def test_enforce_schema_validates_length_of_string_dtype():
+    item = create_item("value", {"format": "string(3)"})
+    handler = create_type_handler([item])
+
+    df = pd.DataFrame({
+        "value": pd.Series(["abc", "abcd"], dtype="string")
+    })
+
+    with pytest.raises(
+        DataConversionError,
+        match="declared length of 3",
+    ):
+        handler.enforce_schema(df)
+
+
+def test_enforce_schema_coerces_long_values_in_string_dtype():
+    item = create_item("value", {"format": "string(3)"})
+    handler = create_type_handler([item], coerce_errors=True)
+
+    df = pd.DataFrame({
+        "value": pd.Series(["abc", "abcd", None], dtype="string")
+    })
+
+    result = handler.enforce_schema(df)
+
+    assert result["value"].tolist()[:2] == ["abc", pd.NA] if False else [
+        result["value"].iloc[0],
+        result["value"].iloc[1],
+    ]
+    assert result["value"].iloc[0] == "abc"
+    assert pd.isna(result["value"].iloc[1])
+    assert pd.isna(result["value"].iloc[2])
+    assert handler.coerced_counts == {"value": 1}
+
+
+def test_enforce_schema_date_dtype_still_checks_time_component():
+    item = create_item("value", {"format": "date"})
+    handler = create_type_handler([item])
+
+    df = pd.DataFrame({
+        "value": pd.Series([
+            pd.Timestamp("2024-01-01"),
+            pd.Timestamp("2024-01-02 12:30:00"),
+        ])
+    })
+
+    with pytest.raises(
+        DataConversionError,
+        match="time component",
+    ):
+        handler.enforce_schema(df)
+
+
+def test_enforce_schema_date_dtype_coerces_time_component():
+    item = create_item("value", {"format": "date"})
+    handler = create_type_handler([item], coerce_errors=True)
+
+    df = pd.DataFrame({
+        "value": pd.Series([
+            pd.Timestamp("2024-01-01"),
+            pd.Timestamp("2024-01-02 12:30:00"),
+        ])
+    })
+
+    result = handler.enforce_schema(df)
+
+    assert result["value"].iloc[0] == pd.Timestamp("2024-01-01")
+    assert pd.isna(result["value"].iloc[1])
+    assert handler.coerced_counts == {"value": 1}
+
+
+@pytest.mark.parametrize(
+    "source_precision,source_scale,target_precision,target_scale",
+    [
+        (12, 2, 10, 2),
+        (10, 3, 10, 2),
+        (12, 3, 10, 2),
+    ],
+)
+def test_decimal_fast_path_requires_matching_precision_and_scale(
+    source_precision,
+    source_scale,
+    target_precision,
+    target_scale,
+):
+    series = pd.Series(
+        [Decimal("1.20"), Decimal("2.30")],
+        dtype=pd.ArrowDtype(
+            pa.decimal128(source_precision, source_scale)
+        ),
+    )
+
+    definition = DataTypeHandler.parse_format(
+        f"decimal({target_precision},{target_scale})"
+    )
+
+    assert not DataTypeHandler._is_schema_compliant_dtype(
+        series,
+        definition,
+    )
+
+
+def test_decimal_fast_path_accepts_matching_precision_and_scale():
+    series = pd.Series(
+        [Decimal("1.20"), Decimal("2.30")],
+        dtype=pd.ArrowDtype(pa.decimal128(10, 2)),
+    )
+
+    definition = DataTypeHandler.parse_format("decimal(10,2)")
+
+    assert DataTypeHandler._is_schema_compliant_dtype(
+        series,
+        definition,
+    )
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    ["string", "object"],
+)
+def test_blank_to_null_handles_string_columns(dtype):
+    series = pd.Series(
+        ["abc", "", " ", "\t", None],
+        dtype=dtype,
+    )
+
+    result = DataTypeHandler._blank_to_null(series)
+
+    assert result.iloc[0] == "abc"
+    assert result.isna().tolist() == [
+        False, True, True, True, True
+    ]
+
+
+def test_blank_to_null_preserves_numeric_values_in_object_column():
+    series = pd.Series(
+        [1, 2.5, " ", "", None, "abc"],
+        dtype="object",
+    )
+
+    result = DataTypeHandler._blank_to_null(series)
+
+    assert result.iloc[0] == 1
+    assert result.iloc[1] == 2.5
+    assert pd.isna(result.iloc[2])
+    assert pd.isna(result.iloc[3])
+    assert pd.isna(result.iloc[4])
+    assert result.iloc[5] == "abc"
+
+
+def test_blank_to_null_returns_numeric_series_unchanged():
+    series = pd.Series([1, 2, 3], dtype="int64")
+
+    result = DataTypeHandler._blank_to_null(series)
+
+    assert result is series
+
+
+def test_enforce_schema_fast_path_resets_coerced_counts():
+    item = create_item("value", {"format": "int"})
+    handler = create_type_handler([item], coerce_errors=True)
+
+    first = pd.DataFrame({
+        "value": ["1", "bad"]
+    })
+
+    handler.enforce_schema(first)
+
+    assert handler.coerced_counts == {"value": 1}
+
+    second = pd.DataFrame({
+        "value": pd.Series([1, 2], dtype="Int32")
+    })
+
+    result = handler.enforce_schema(second)
+
+    assert result["value"].tolist() == [1, 2]
+    assert handler.coerced_counts == {}
+
+
+def test_enforce_schema_does_not_reconvert_nullable_integer(monkeypatch):
+    item = create_item("value", {"format": "bigint"})
+    handler = create_type_handler([item])
+
+    df = pd.DataFrame({
+        "value": pd.Series([1, 2, None], dtype="Int64")
+    })
+
+    def unexpected_conversion(*args, **kwargs):
+        pytest.fail("_to_integer should not be called")
+
+    monkeypatch.setattr(
+        handler,
+        "_to_integer",
+        unexpected_conversion,
+    )
+
+    result = handler.enforce_schema(df)
+
+    assert str(result["value"].dtype) == "Int64"
+    assert result["value"].iloc[0] == 1
+    assert result["value"].iloc[1] == 2
+    assert pd.isna(result["value"].iloc[2])
