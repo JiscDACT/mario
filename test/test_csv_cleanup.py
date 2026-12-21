@@ -287,4 +287,102 @@ def test_save_data_as_csv_removes_partial_gzip_if_compression_fails(
     assert not csv_path.exists()
 
 
+def test_save_data_as_csv_streams_gzip_without_local_csv(
+    tmp_path,
+    monkeypatch,
+):
+    import mario.athena as athena_module
 
+    extractor = athena_module.AthenaDataExtractor.__new__(
+        athena_module.AthenaDataExtractor
+    )
+    extractor.mapping = DummyMapping()
+
+    monkeypatch.setattr(
+        extractor,
+        "run_query",
+        lambda: "s3://dummy/result.csv",
+    )
+
+    csv_path = tmp_path / "result.csv"
+    gz_path = tmp_path / "result.csv.gz"
+
+    def fake_streaming(*args, **kwargs):
+        assert kwargs["source"] == "s3://dummy/result.csv"
+        assert kwargs["field_mapping"] is extractor.mapping
+        assert kwargs["gzip_output_path"] == str(gz_path)
+
+        # Confirm no local uncompressed CSV was created.
+        assert not csv_path.exists()
+
+        # Simulate successful streaming directly into gzip.
+        with gzip.open(gz_path, "wt", encoding="utf-8") as f:
+            f.write("Column 1,Column 2\n")
+            f.write("a,b\n")
+
+    monkeypatch.setattr(
+        athena_module,
+        "rewrite_csv_header_with_field_mapping",
+        fake_streaming,
+    )
+
+    result = extractor.save_data_as_csv(
+        file_path=str(csv_path),
+        compress_using_gzip=True,
+    )
+
+    assert result == str(gz_path)
+
+    # The uncompressed CSV should never have existed.
+    assert not csv_path.exists()
+
+    # The gzip output must survive successful extraction.
+    assert gz_path.exists()
+
+    with gzip.open(gz_path, "rt", encoding="utf-8") as f:
+        assert f.read() == "Column 1,Column 2\na,b\n"
+
+
+def test_save_data_as_csv_gzip_failure_preserves_existing_csv(
+    tmp_path,
+    monkeypatch,
+):
+    import mario.athena as athena_module
+
+    extractor = athena_module.AthenaDataExtractor.__new__(
+        athena_module.AthenaDataExtractor
+    )
+    extractor.mapping = DummyMapping()
+
+    monkeypatch.setattr(
+        extractor,
+        "run_query",
+        lambda: "s3://dummy/result.csv",
+    )
+
+    csv_path = tmp_path / "result.csv"
+    csv_path.write_text("existing content", encoding="utf-8")
+
+    gz_path = tmp_path / "result.csv.gz"
+
+    def fail_streaming(*args, **kwargs):
+        gz_path.write_bytes(b"partial")
+        raise RuntimeError("streaming failed")
+
+    monkeypatch.setattr(
+        athena_module,
+        "rewrite_csv_header_with_field_mapping",
+        fail_streaming,
+    )
+
+    with pytest.raises(RuntimeError, match="streaming failed"):
+        extractor.save_data_as_csv(
+            file_path=str(csv_path),
+            compress_using_gzip=True,
+        )
+
+    # Existing uncompressed CSV must remain untouched.
+    assert csv_path.read_text(encoding="utf-8") == "existing content"
+
+    # Partial gzip output must be removed.
+    assert not gz_path.exists()

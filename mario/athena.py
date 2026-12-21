@@ -123,12 +123,12 @@ class AthenaDataExtractor(DataExtractor):
 
     def save_data_as_csv(self, file_path: str, **kwargs):
         """
-        Athena doesn't support streaming, but natively saves CSV files
-        in S3 as output, so we really don't need to do anything else
-        other than run the query and download the results from S3
-        :param file_path:
-        :param kwargs:
-        :return:
+        Execute an Athena query and save its CSV results locally.
+
+        When gzip compression is requested, stream the results directly
+        from S3 into a compressed file, avoiding an intermediate local CSV.
+
+        Otherwise, download the CSV and rewrite its header in place.
         """
         import awswrangler as wr
 
@@ -154,7 +154,6 @@ class AthenaDataExtractor(DataExtractor):
                     gzip_output_path=gz_path,
                 )
 
-                os.remove(file_path)
                 return gz_path
 
             logger.info("Downloading CSV from S3")
@@ -170,14 +169,17 @@ class AthenaDataExtractor(DataExtractor):
 
         except Exception:
             logger.info("Removing temp files")
-            if os.path.exists(file_path):
-                os.remove(file_path)
 
-            gz_path = f"{file_path}.gz"
-            if os.path.exists(gz_path):
-                os.remove(gz_path)
+            if options.compress_using_gzip:
+                gz_path = f"{file_path}.gz"
+                if os.path.exists(gz_path):
+                    os.remove(gz_path)
+            else:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
 
             raise
+
 
 
 ATHENA_PARAM_PATTERN = re.compile(r'%\((?P<name>[a-zA-Z0-9_]+)\)s')
