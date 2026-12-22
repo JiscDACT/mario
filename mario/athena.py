@@ -8,9 +8,8 @@ import awswrangler as wr
 from pyathena import connect
 
 from mario.data_extractor import GET_TOTAL_WITHOUT_MEASURE, Configuration, DataExtractor
-from mario.mapping import rewrite_csv_header_with_fieldmapping
+from mario.mapping import rewrite_csv_header_with_field_mapping
 from mario.options import CsvOptions
-from mario.utils import gzip_file
 
 logger = logging.getLogger(__name__)
 
@@ -124,12 +123,12 @@ class AthenaDataExtractor(DataExtractor):
 
     def save_data_as_csv(self, file_path: str, **kwargs):
         """
-        Athena doesn't support streaming, but natively saves CSV files
-        in S3 as output, so we really don't need to do anything else
-        other than run the query and download the results from S3
-        :param file_path:
-        :param kwargs:
-        :return:
+        Execute an Athena query and save its CSV results locally.
+
+        When gzip compression is requested, stream the results directly
+        from S3 into a compressed file, avoiding an intermediate local CSV.
+
+        Otherwise, download the CSV and rewrite its header in place.
         """
         import awswrangler as wr
 
@@ -137,26 +136,50 @@ class AthenaDataExtractor(DataExtractor):
         options = CsvOptions(**kwargs)
 
         # Run query and get output location
+        logger.info("Running query")
         s3_uri = self.run_query()
 
-        # Download raw Athena CSV
-        wr.s3.download(path=s3_uri, local_file=file_path)
-
-        # Rewrite header with FieldMapping
         try:
-            rewrite_csv_header_with_fieldmapping(file_path, self.mapping)
+            if options.compress_using_gzip:
+                """
+                If writing to gzip, we can stream from the S3 URI directly
+                to the gzip output, saving temp storage space.
+                """
+                gz_path = f"{file_path}.gz"
+
+                logger.info("Rewriting and compressing from S3 input stream")
+                rewrite_csv_header_with_field_mapping(
+                    source=s3_uri,
+                    field_mapping=self.mapping,
+                    gzip_output_path=gz_path,
+                )
+
+                return gz_path
+
+            logger.info("Downloading CSV from S3")
+            wr.s3.download(path=s3_uri, local_file=file_path)
+
+            logger.info("Rewriting without compression")
+            rewrite_csv_header_with_field_mapping(
+                file_path,
+                self.mapping,
+            )
+
+            return file_path
+
         except Exception:
-            if os.path.exists(file_path):
-                os.remove(file_path)
+            logger.info("Removing temp files")
+
+            if options.compress_using_gzip:
+                gz_path = f"{file_path}.gz"
+                if os.path.exists(gz_path):
+                    os.remove(gz_path)
+            else:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+
             raise
 
-        if options.compress_using_gzip:
-            gz_path = gzip_file(file_path)
-            # Delete original
-            os.remove(file_path)
-            return gz_path
-
-        return file_path
 
 
 ATHENA_PARAM_PATTERN = re.compile(r'%\((?P<name>[a-zA-Z0-9_]+)\)s')
