@@ -2,7 +2,7 @@ from setuptools import setup
 
 setup(
     name='mario-pipeline-tools',
-    version='0.70',
+    version='0.71',
     packages=['mario'],
     url='https://github.com/JiscDACT/mario',
     license='all rights reserved',
@@ -21,7 +21,7 @@ setup(
         'pypika',
         'sqlalchemy',
         'openpyxl',
-        'pyarrow==17.0.0'
+        'pyarrow==16.1.0'
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
