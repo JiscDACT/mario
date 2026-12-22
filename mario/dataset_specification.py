@@ -19,7 +19,7 @@ class Constraint:
         self.item = item
         self.allowed_values = allowed_values
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, Constraint):
             return False
         return (
@@ -53,7 +53,9 @@ class Measure:
         self.formula: str | None = formula
         self.label: str | None = label
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Measure):
+            return False
         if self.name != other.name:
             return False
         if self.aggregation != other.aggregation:
@@ -229,7 +231,7 @@ class DatasetSpecification(MarioBase):
         measures with a formula are left out, leaving only the items
         that must exist in source data.
         """
-        items = list(self.dimensions)
+        items = list[str](self.dimensions)
 
         items.extend(
             m.name
@@ -240,7 +242,7 @@ class DatasetSpecification(MarioBase):
         if include_constraints:
             items.extend(
                 constraint.item
-                for constraint in self.effective_constraints
+                for constraint in self.effective_constraints if constraint.item
             )
 
         return list(dict.fromkeys(items))
