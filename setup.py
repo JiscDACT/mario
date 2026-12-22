@@ -21,7 +21,7 @@ setup(
         'pypika',
         'sqlalchemy',
         'openpyxl',
-        'pyarrow==17.0.0'
+        'pyarrow==16.1.0'
     ],
     extras_require={
         'Airflow': ['apache-airflow-providers-common-sql'],
