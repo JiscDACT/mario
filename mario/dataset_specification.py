@@ -380,6 +380,17 @@ def dataset_specification_from_dict(d: dict, strict: bool = False) -> DatasetSpe
             raise ValueError(message)
         dataset_specification.warnings.append(message)
         warnings.warn(message, FutureWarning, stacklevel=2)
+
+    # Clean up names on import, removing any leading or trailing whitespace
+    dataset_specification.dimensions = [
+        d.strip() for d in dataset_specification.dimensions
+    ]
+    for measure in dataset_specification.measures:
+        measure.name = measure.name.strip()
+    for constraint in dataset_specification.constraints:
+        if constraint.item is not None:
+            constraint.item = constraint.item.strip()
+
     return dataset_specification
 
 

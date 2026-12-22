@@ -731,3 +731,39 @@ def test_years_accepts_mixed_string_and_integer_values():
     )
 
     assert ds.years == [2024, 2025]
+
+
+def test_import_strips_dimension_names():
+    spec = dataset_specification_from_dict({
+        "dimensions": [" Academic year ", " Provider "],
+        "measures": [{"name": "Students"}],
+    })
+
+    assert spec.dimensions == ["Academic year", "Provider"]
+
+
+def test_import_strips_measure_names():
+    spec = dataset_specification_from_dict({
+        "dimensions": ["Academic year"],
+        "measures": [
+            {"name": " Students "},
+            {"name": "\tFPE\n"},
+        ],
+    })
+
+    assert spec.measure_names == ["Students", "FPE"]
+
+
+def test_import_strips_constraint_item_names():
+    spec = dataset_specification_from_dict({
+        "dimensions": ["Academic year"],
+        "measures": [{"name": "Students"}],
+        "constraints": [
+            {
+                "item": " Provider ",
+                "allowed_values": ["ABC"],
+            }
+        ],
+    })
+
+    assert spec.constraints[0].item == "Provider"
