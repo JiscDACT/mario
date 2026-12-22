@@ -174,7 +174,7 @@ class DataExtractor:
         with open(file_path, mode='w') as file:
             file.write(sql)
 
-    def save_data_as_csv(self, file_path: str, **kwargs):
+    def save_data_as_csv(self, file_path: str, **kwargs) -> str:
         """
         Saves the dataset as a CSV file
         :param file_path: the path to save the dataset to
@@ -195,8 +195,9 @@ class DataExtractor:
         else:
             compression_options = None
         data.to_csv(file_path, index=False, compression=compression_options)
+        return file_path
 
-    def save_data_as_parquet(self, file_path: str, **kwargs):
+    def save_data_as_parquet(self, file_path: str, **kwargs) -> str:
         """
         Saves the dataset as a parquet file
         :param file_path: the path to save the dataset to
@@ -222,5 +223,7 @@ class DataExtractor:
         )
 
         data.to_parquet(file_path, index=False, schema=schema)
+
+        return file_path
 
 

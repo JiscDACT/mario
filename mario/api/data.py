@@ -1,8 +1,12 @@
+"""
+DataAPI: Direct querying and DataFrame retrieval.
+DataAPIExtractor: Adapts the Data API to Mario's extractor interface.
+StreamingDataAPIExtractor: Streams CSV output and can construct a cached DataFrame from the streamed file.
+"""
 import logging
 import os
 import tempfile
 from copy import deepcopy
-from io import StringIO
 
 import pandas as pd
 import requests
@@ -32,49 +36,53 @@ class DataAPIExtractor(Extractor):
         data_api = DataAPI()
         df = data_api.get_data(
             dataset_specification=self.dataset_specification,
-            metadata=self.metadata
+            metadata=self.metadata,
+            mapping=self.mapping,
         )
         return df
 
 
 class StreamingDataAPIExtractor(StreamingDataExtractor):
 
-    def extract(self) -> pd.DataFrame:
-        ds = deepcopy(self.dataset_specification)
+    """
+    Streams data from the Data API.
+    """
 
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            output_file = self.save_data_as_csv(
-                file_path=os.path.join(tmp_dir, "data.csv"),
-                compress_using_gzip=True,
-            )
+    def __init__(
+            self,
+            configuration: Configuration,
+            dataset_specification: DatasetSpecification,
+            metadata: Metadata | None = None,
+    ):
 
-            # Get the metadata if necessary
-            metadata = self.metadata
-            if metadata is None:
-                metadata = MetadataAPI().get_metadata(ds)
+        if metadata is None:
+            metadata = MetadataAPI().get_metadata(dataset_specification)
 
-            # Load CSV into a dataframe
-            extractor = CsvExtractor(
-                configuration=Configuration(
-                    file_path=output_file
-                ),
-                dataset_specification=ds,
-                metadata=metadata,
-                mapping=Mapping.for_specification(
-                    dataset_specification=ds,
-                    metadata=metadata,
-                    include_constraints=False,
-                    query_format="snake_case",
-                ),
-            )
+        extractor = DataAPIExtractor(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+        )
 
-            df = extractor.data_type_handler.enforce_schema(
-                extractor.read()
-            )
+        super().__init__(
+            configuration=configuration,
+            dataset_specification=dataset_specification,
+            metadata=metadata,
+            extractor=extractor,
+        )
 
-            return df
+    # Inherited from DataExtractor
+    def get_row_count(self):
+        raise NotImplementedError
 
-    def save_data_as_csv(self, file_path: str, **kwargs):
+    def get_total(self, measure=None):
+        raise NotImplementedError
+
+    # Inherited from StreamingDataExtractor
+    def stream_data_to_parquet(self, file_path: str, **kwargs):
+        raise NotImplementedError
+
+    def stream_data_to_csv(self, file_path: str, **kwargs):
         """
         Execute the Data API query and save its result as CSV.
 
@@ -88,6 +96,10 @@ class StreamingDataAPIExtractor(StreamingDataExtractor):
         ds = deepcopy(self.dataset_specification)
         options = CsvOptions(**kwargs)
 
+        if options.validate:
+            raise NotImplementedError("Validation is not implemented for streaming; instead you should "
+                                      "validate the CSV after downloading it using a CsvExtractor.")
+
         log.info("Running query")
         http_uri = data_api.run_query(ds)
 
@@ -97,8 +109,6 @@ class StreamingDataAPIExtractor(StreamingDataExtractor):
             options=options,
             mapping=self.mapping,
         )
-
-
 
 
 class DataAPI:
@@ -179,41 +189,56 @@ class DataAPI:
                 f"Unexpected API response: {result}"
             )
 
-    def get_data(self, dataset_specification: DatasetSpecification, metadata: Metadata | None = None) -> pd.DataFrame:
+    def get_data(self,
+                 dataset_specification: DatasetSpecification,
+                 metadata: Metadata | None = None,
+                 mapping: Mapping | None = None
+    ) -> pd.DataFrame:
+        """
+        Execute a Data API query and return its results as a DataFrame.
+
+        If metadata is not supplied, it is retrieved from the Metadata API.
+        If mapping is not supplied, a default snake_case mapping is constructed.
+        """
+
         ds = deepcopy(dataset_specification)
         download_url = self.run_query(ds)
-
-        # Download and process the CSV
-        response = requests.get(download_url, timeout=300)
-        response.raise_for_status()
 
         # Get the metadata if necessary
         if metadata is None:
             metadata = MetadataAPI().get_metadata(dataset_specification)
-
-        # Load CSV into a dataframe
-        extractor = CsvExtractor(
-            configuration=Configuration(
-                file_path=StringIO(response.text)
-            ),
-            dataset_specification=ds,
-            metadata=metadata,
-            mapping=Mapping.for_specification(
+        if mapping is None:
+            mapping = Mapping.for_specification(
                 dataset_specification=ds,
                 metadata=metadata,
                 include_constraints=False,
                 query_format="snake_case",
-            ),
-        )
+            )
 
-        df = extractor.data_type_handler.enforce_schema(
-            extractor.read()
-        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = stream_csv_from_source(
+                output_file_path=os.path.join(tmpdir, "data.csv"),
+                source=download_url,
+                options=CsvOptions(compress_using_gzip=True),
+                mapping=mapping,
+            )
+
+            extractor = CsvExtractor(
+                configuration=Configuration(
+                    file_path=output,
+                ),
+                dataset_specification=ds,
+                metadata=metadata,
+                mapping=mapping,
+            )
+
+            df = extractor.data_type_handler.enforce_schema(
+                extractor.read()
+            )
 
         log.info(f"Fetched {len(df)!s} rows from data API")
 
         return df
-
 
 
 def validate_dataset_specification(dataset_specification: DatasetSpecification):

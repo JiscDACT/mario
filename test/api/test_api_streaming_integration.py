@@ -55,7 +55,7 @@ def test_streaming_api_extractor(api_configuration):
         metadata=metadata,
     )
 
-    df = extractor.extract()
+    df = extractor.get_data_frame()
 
     assert isinstance(df, pd.DataFrame)
     assert not df.empty

@@ -11,7 +11,7 @@ CSV mapping and type enforcement are exercised using real Mario objects.
 
 import json
 from copy import deepcopy
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pandas as pd
 import pytest
@@ -81,32 +81,56 @@ def metadata():
 
 @pytest.fixture
 def fake_http(monkeypatch):
+    csv_content = (
+        '"Academic year","HE Provider","Unrounded FPE"\n'
+        '"2024/25","1001","25"\n'
+    )
+
     post_response = Mock()
     post_response.json.return_value = {
         "result": {
-            "downloadUrl": "https://example.test/result.csv",
-        },
+            "downloadUrl": "https://example.test/result.csv"
+        }
     }
+    post_response.raise_for_status.return_value = None
 
-    csv_response = Mock()
-    csv_response.text = (
-        "academic_year,he_provider,Unrounded FPE\n"
-        "2024/25,1001,25\n"
-    )
+    get_response = MagicMock()
+    get_response.raise_for_status.return_value = None
 
-    post = Mock(return_value=post_response)
-    get = Mock(return_value=csv_response)
+    get_response.iter_content.return_value = iter([
+        csv_content.encode("utf-8")
+    ])
 
-    monkeypatch.setattr(api_module.requests, "post", post)
-    monkeypatch.setattr(api_module.requests, "get", get)
-    monkeypatch.setattr(api_module, "get_auth", lambda: None)
+    get_response.__enter__.return_value = get_response
+
     monkeypatch.setattr(
-        api_module.DataAPI,
-        "BASE_URL",
-        "https://example.test",
+        api_module.requests,
+        "post",
+        Mock(return_value=post_response),
     )
 
-    return post, get
+    monkeypatch.setattr(
+        api_module.requests,
+        "get",
+        Mock(return_value=get_response),
+    )
+
+    post_mock = Mock(return_value=post_response)
+    get_mock = Mock(return_value=get_response)
+
+    monkeypatch.setattr(
+        api_module.requests,
+        "post",
+        post_mock,
+    )
+
+    monkeypatch.setattr(
+        api_module.requests,
+        "get",
+        get_mock,
+    )
+
+    return post_mock, get_mock
 
 
 def test_constraint_only_dimension_is_not_required_in_csv(
@@ -243,7 +267,14 @@ def test_api_uses_copied_specification_for_mapping(
     )
 
     constructor = Mock(return_value=extractor)
-    mapping_factory = Mock(return_value=Mock())
+    mapping = Mock()
+    mapping.to_logical_names.return_value = [
+        "Academic year",
+        "HE Provider",
+        "Unrounded FPE",
+    ]
+
+    mapping_factory = Mock(return_value=mapping)
 
     monkeypatch.setattr(
         api_module,
@@ -286,27 +317,42 @@ def test_api_uses_copied_specification_for_mapping(
     extractor.read.assert_called_once_with()
 
 
-def test_api_download_timeout(
+def test_api_delegates_download_to_streaming(
     specification,
     fake_http,
     monkeypatch,
 ):
-    extractor = Mock()
-    extractor.read.return_value = pd.DataFrame()
-    extractor.data_type_handler.enforce_schema.return_value = (
+    """
+    Verify that DataAPI passes the download URL to the
+    shared streaming implementation.
+    """
+    expected_url = "https://example.test/result.csv"
+
+    stream = Mock(return_value="/tmp/data.csv.gz")
+
+    monkeypatch.setattr(
+        api_module,
+        "stream_csv_from_source",
+        stream,
+    )
+
+    csv_extractor = Mock()
+    csv_extractor.read.return_value = pd.DataFrame()
+    csv_extractor.data_type_handler.enforce_schema.return_value = (
         pd.DataFrame()
     )
 
     monkeypatch.setattr(
         api_module,
         "CsvExtractor",
-        Mock(return_value=extractor),
+        Mock(return_value=csv_extractor),
     )
 
+    mapping = Mock()
     monkeypatch.setattr(
         api_module.Mapping,
         "for_specification",
-        Mock(return_value=Mock()),
+        Mock(return_value=mapping),
     )
 
     api_module.DataAPI().get_data(
@@ -314,10 +360,14 @@ def test_api_download_timeout(
         metadata=Mock(),
     )
 
-    fake_http[1].assert_called_once_with(
-        "https://example.test/result.csv",
-        timeout=300,
-    )
+    stream.assert_called_once()
+
+    kwargs = stream.call_args.kwargs
+
+    assert kwargs["source"] == expected_url
+    assert kwargs["mapping"] is mapping
+    assert kwargs["options"].compress_using_gzip is True
+
 
 def test_formula_based_measure_is_not_required_in_api_response(
     specification,

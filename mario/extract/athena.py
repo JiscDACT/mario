@@ -13,7 +13,7 @@ from mario.extract.query_execution import ConnectionQueryExecutor
 from mario.extract.s3 import stream_csv_from_source
 from mario.extract.sql import SqlExtractor
 from mario.extract.sql_literals import interpolate_sql
-from mario.extract.streaming import StreamingDataExtractor
+from mario.extract.streaming import StreamingSQLDataExtractor
 from mario.mapping import Mapping
 
 logger = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ class AthenaConfiguration(Configuration):
         self.query_executor = AthenaQueryExecutor(self)
 
 
-class AthenaDataExtractor(StreamingDataExtractor):
+class AthenaDataExtractor(StreamingSQLDataExtractor):
     """
     Streaming extractor using Athena + PyAthena.
     Extends StreamingDataExtractor; the Athena-specific parts are the

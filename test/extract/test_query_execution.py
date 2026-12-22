@@ -15,7 +15,7 @@ from mario.extract.query_execution import (
     get_executor,
 )
 from mario.extract.sql import SqlExtractor
-from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
+from mario.extract.streaming import PartitioningExtractor, StreamingSQLDataExtractor
 from mario.metadata import Item, Metadata
 from test.extract.mocks import FakeQueryExecutor
 
@@ -58,7 +58,7 @@ def test_constrained_query_sql_and_params():
     executor = FakeQueryExecutor(PHYSICAL)
     configuration = Configuration(schema='s', view='v', query_builder=SubsetQueryBuilder,
                                   query_executor=executor)
-    extractor = StreamingDataExtractor(configuration, spec, metadata)
+    extractor = StreamingSQLDataExtractor(configuration, spec, metadata)
     extractor.__build_query__()
     expected_sql, expected_params = extractor._query
     assert expected_params
@@ -74,7 +74,7 @@ def test_streaming_chunks_and_maps_to_logical_names(tmp_path):
     executor = FakeQueryExecutor(PHYSICAL)
     configuration = Configuration(schema='s', view='v', query_builder=SubsetQueryBuilder,
                                   query_format='snake_case', query_executor=executor)
-    extractor = StreamingDataExtractor(configuration, spec, metadata)
+    extractor = StreamingSQLDataExtractor(configuration, spec, metadata)
 
     csv_path = tmp_path / "out.csv"
     extractor.stream_sql_to_csv(str(csv_path), chunk_size=2, validate=False)

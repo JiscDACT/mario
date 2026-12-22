@@ -14,7 +14,7 @@ from mario.dataset_specification import (
 from mario.extract.csv import CsvExtractor
 from mario.extract.data_extractor import Configuration, DataExtractor, DataFrameSource
 from mario.extract.query_builder import SubsetQueryBuilder, ViewBasedQueryBuilder
-from mario.extract.streaming import PartitioningExtractor, StreamingDataExtractor
+from mario.extract.streaming import PartitioningExtractor, StreamingSQLDataExtractor
 from mario.metadata import metadata_from_json
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ def test_stream_sql_to_csv():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
@@ -86,7 +86,7 @@ def test_stream_sql_to_csv_with_compression():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
@@ -110,7 +110,7 @@ def test_stream_sql_to_parquet():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
@@ -135,7 +135,7 @@ def test_stream_sql_to_csv_with_validation():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=metadata,
         configuration=configuration
@@ -158,7 +158,7 @@ def test_stream_sql_to_csv_only_returns_dataset_items():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
@@ -199,7 +199,7 @@ def test_column_mapping():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=dataset_specification,
         metadata=metadata,
         configuration=configuration
@@ -302,7 +302,7 @@ def test_stream_sql_subset_to_csv_with_total():
         view="superstore",
         query_builder=SubsetQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
@@ -330,7 +330,7 @@ def test_stream_sql_view_to_csv_with_total():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
@@ -354,7 +354,7 @@ def test_streaming_extractor_has_no_data_frame():
         view="superstore",
         query_builder=ViewBasedQueryBuilder
     )
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
@@ -478,7 +478,7 @@ def test_streaming_extractor_get_row_count():
         query_builder=ViewBasedQueryBuilder
     )
 
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
@@ -504,7 +504,7 @@ def test_streaming_extractor_get_total():
         query_builder=ViewBasedQueryBuilder
     )
 
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=DATASET,
         metadata=METADATA,
         configuration=configuration
@@ -537,7 +537,7 @@ def test_streaming_extractor_get_total_multiple_measures():
         query_builder=ViewBasedQueryBuilder
     )
 
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
@@ -564,7 +564,7 @@ def test_streaming_extractor_get_total_no_measures():
         query_builder=ViewBasedQueryBuilder
     )
 
-    extractor = StreamingDataExtractor(
+    extractor = StreamingSQLDataExtractor(
         dataset_specification=dataset_specification,
         metadata=METADATA,
         configuration=configuration
