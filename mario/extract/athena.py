@@ -1,4 +1,5 @@
 import logging
+import os
 import tempfile
 
 import awswrangler as wr
@@ -122,27 +123,33 @@ class AthenaDataExtractor(StreamingSQLDataExtractor):
         return s3_uri
 
     def get_data_frame(self) -> pd.DataFrame:
-        """
-        Download the CSV file, and extract it with a CsvExtractor
-        """
-        with tempfile.NamedTemporaryFile() as tmp:
-            self.save_data_as_csv(tmp.name)
-            configuration = Configuration()
-            configuration.file_path = tmp.name
-            csv_extractor = CsvExtractor(
-                configuration=configuration,
-                dataset_specification=self.dataset_specification,
-                metadata=self.metadata,
-            )
-            df = csv_extractor.extract()
-        return df
+        if self._data is None:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                output = self.stream_data_to_csv(
+                    file_path=os.path.join(tmpdir, "data.csv"),
+                    compress_using_gzip=True,
+                )
 
-    def save_data_as_parquet(self, file_path: str, **kwargs):
+                extractor = CsvExtractor(
+                    configuration=Configuration(
+                        file_path=output,
+                    ),
+                    dataset_specification=self.dataset_specification,
+                    metadata=self.metadata,
+                    mapping=self.mapping,
+                )
+
+                self._data = extractor.data_type_handler.enforce_schema(
+                    extractor.read()
+                )
+        return self._data
+
+    def stream_data_to_parquet(self, file_path: str, **kwargs) -> str:
         raise NotImplementedError(
             "Athena parquet export not yet implemented"
         )
 
-    def save_data_as_csv(self, file_path: str, **kwargs):
+    def stream_data_to_csv(self, file_path: str, **kwargs) -> str:
         """
         Execute the Athena query and save its result as CSV.
 
@@ -153,6 +160,12 @@ class AthenaDataExtractor(StreamingSQLDataExtractor):
         rewrites its headers.
         """
         options = CsvOptions(**kwargs)
+
+        if options.validate:
+            raise NotImplementedError(
+                "Validation is not implemented for Athena CSV streaming. "
+                "Validate the downloaded CSV using a CsvExtractor instead."
+            )
 
         logger.info("Running query")
         s3_uri = self.run_query()

@@ -302,3 +302,129 @@ def test_athena_with_constraints_and_apostrophes():
     assert len(df['HE Provider'].unique()) == 2
     assert "Queen's University Belfast" in df['HE Provider'].unique()
 
+
+def test_athena_get_data_frame():
+    if not AWS_PROFILE or not AWS_ATHENA_RESULTS_DIR or not AWS_REGION:
+        pytest.skip("Skipping Athena test as AWS not configured")
+
+    dataset_specification, metadata, cfg = get_test_conf()
+
+    cfg.query_builder = SubsetQueryBuilder
+    cfg.schema = "demo"
+    cfg.view = "student_open_data"
+
+    extractor = AthenaDataExtractor(
+        configuration=cfg,
+        metadata=metadata,
+        dataset_specification=dataset_specification,
+    )
+
+    df = extractor.get_data_frame()
+
+    assert isinstance(df, pd.DataFrame)
+    assert len(df) > 0
+
+    assert list(df.columns) == [
+        *dataset_specification.dimensions,
+        "Number",
+    ]
+
+    assert pd.api.types.is_integer_dtype(df["Number"])
+
+    # Verify the DataFrame is cached.
+    assert extractor.get_data_frame() is df
+
+
+from unittest.mock import Mock
+
+def test_athena_stream_data_to_csv(
+    monkeypatch,
+    tmp_path,
+):
+    dataset_specification, metadata, cfg = get_test_conf()
+
+    extractor = AthenaDataExtractor(
+        configuration=cfg,
+        metadata=metadata,
+        dataset_specification=dataset_specification,
+    )
+
+    run_query = Mock(
+        return_value="s3://test-bucket/results.csv"
+    )
+
+    stream = Mock(
+        return_value=str(tmp_path / "result.csv.gz")
+    )
+
+    monkeypatch.setattr(
+        extractor,
+        "run_query",
+        run_query,
+    )
+
+    monkeypatch.setattr(
+        "mario.extract.athena.stream_csv_from_source",
+        stream,
+    )
+
+    result = extractor.save_data_as_csv(
+        file_path=str(tmp_path / "result.csv"),
+        compress_using_gzip=True,
+    )
+
+    assert result == str(tmp_path / "result.csv.gz")
+
+    run_query.assert_called_once_with()
+    stream.assert_called_once_with(
+        output_file_path=str(tmp_path / "result.csv"),
+        source="s3://test-bucket/results.csv",
+        options=stream.call_args.kwargs["options"],
+        mapping=extractor.mapping,
+    )
+
+    assert (
+        stream.call_args.kwargs["options"].compress_using_gzip
+        is True
+    )
+
+
+def test_athena_parquet_streaming_not_implemented():
+    dataset_specification, metadata, cfg = get_test_conf()
+
+    extractor = AthenaDataExtractor(
+        configuration=cfg,
+        metadata=metadata,
+        dataset_specification=dataset_specification,
+    )
+
+    with pytest.raises(NotImplementedError):
+        extractor.save_data_as_parquet("output.parquet")
+
+
+def test_athena_streaming_validation_not_implemented(
+    monkeypatch,
+):
+    dataset_specification, metadata, cfg = get_test_conf()
+
+    extractor = AthenaDataExtractor(
+        configuration=cfg,
+        metadata=metadata,
+        dataset_specification=dataset_specification,
+    )
+
+    run_query = Mock()
+
+    monkeypatch.setattr(
+        extractor,
+        "run_query",
+        run_query,
+    )
+
+    with pytest.raises(NotImplementedError):
+        extractor.save_data_as_csv(
+            "output.csv",
+            validate=True,
+        )
+
+    run_query.assert_not_called()
