@@ -100,3 +100,29 @@ def test_load_csv_boolean_conversion(tmp_path):
     assert str(result["flag"].dtype) == "boolean"
     assert list(result["flag"][:4]) == [True, False, True, False]
     assert pd.isna(result["flag"].iloc[4])
+
+
+def test_csv_extractor_preserves_leading_zeros_without_metadata(tmp_path):
+    """CSV dimensions must be read as text even without metadata."""
+    from mario.dataset_specification import DatasetSpecification
+    from mario.extract.csv import load_csv
+
+    source = tmp_path / "data.csv"
+    source.write_text(
+        "region,count\n"
+        "001,10\n"
+        "002,20\n",
+        encoding="utf-8",
+    )
+
+    spec = DatasetSpecification()
+    spec.dimensions = ["region"]
+
+    result = load_csv(
+        filepath_or_buffer=str(source),
+        dataset_specification=spec,
+        metadata=None,
+    )
+
+    assert result["region"].tolist() == ["001", "002"]
+    assert result["region"].dtype.name == "string"
