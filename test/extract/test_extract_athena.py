@@ -351,7 +351,7 @@ def test_athena_stream_data_to_csv(
     )
 
     run_query = Mock(
-        return_value="s3://test-bucket/results.csv"
+        return_value="s3://test-bucket/results.csv" # pii: allow fake bucket
     )
 
     stream = Mock(
@@ -379,7 +379,7 @@ def test_athena_stream_data_to_csv(
     run_query.assert_called_once_with()
     stream.assert_called_once_with(
         output_file_path=str(tmp_path / "result.csv"),
-        source="s3://test-bucket/results.csv",
+        source="s3://test-bucket/results.csv", # pii: allow fake bucket
         options=stream.call_args.kwargs["options"],
         mapping=extractor.mapping,
     )
