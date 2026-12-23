@@ -76,6 +76,12 @@ def metadata():
 
 @pytest.fixture
 def fake_http(monkeypatch):
+    monkeypatch.setattr(
+        api_module,
+        "get_auth",
+        Mock(return_value=Mock()),
+    )
+
     csv_content = (
         '"Academic year","HE Provider","Unrounded FPE"\n'
         '"2024/25","1001","25"\n'
@@ -245,7 +251,6 @@ def test_constraint_only_dimension_with_real_metadata(
     )
 
 
-@pytest.mark.integration
 def test_api_uses_copied_specification_for_mapping(
     specification,
     fake_http,
