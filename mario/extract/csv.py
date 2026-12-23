@@ -25,7 +25,17 @@ class CsvExtractor(FileExtractor):
         mapping = self.mapping or Mapping.for_specification(self.dataset_specification)
         declared = self.data_type_handler.get_type_definitions()
         logical_header = mapping.to_logical_names(_read_header(source))
-        text_dtype_map = {col: "string" for col in logical_header if col in declared}
+
+        # Preserve dimension identifiers regardless of metadata availability.
+        text_columns = (
+                set(self.dataset_specification.dimensions)
+                | set(declared)
+        )
+        text_dtype_map = {
+            col: "string"
+            for col in logical_header
+            if col in text_columns
+        }
 
         return pd.read_csv(
             source,
