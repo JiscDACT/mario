@@ -1,0 +1,20 @@
+{
+  "name": "Fake data",
+  "description": "This is a fake dataset for testing",
+  "collection": "fake",
+  "datasource": "student_fpe",
+  "scope": "student",
+  "context": "tdsa",
+  "measures": [
+    {
+      "name": "Unrounded FPE",
+      "aggregation": "sum",
+      "round_to": 5,
+      "label": "Rounded FPE"
+    }
+  ],
+  "dimensions": [
+    "Academic year",
+    "Provider name"
+  ]
+}

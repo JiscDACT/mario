@@ -1,0 +1,8 @@
+# ruff.toml
+#
+# Standard linting for Mario is 'ruff check'. We use ruff's default rule set, and pin the
+# ruff version range so that a new ruff release can't add findings unannounced.
+
+required-version = "~=0.17"
+target-version = "py311"
+extend-exclude = ["build", "dist"]
