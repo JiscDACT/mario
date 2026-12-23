@@ -337,6 +337,7 @@ def test_athena_get_data_frame():
 
 from unittest.mock import Mock
 
+
 def test_athena_stream_data_to_csv(
     monkeypatch,
     tmp_path,
