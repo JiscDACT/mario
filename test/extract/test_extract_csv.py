@@ -126,3 +126,46 @@ def test_csv_extractor_preserves_leading_zeros_without_metadata(tmp_path):
 
     assert result["region"].tolist() == ["001", "002"]
     assert result["region"].dtype.name == "string"
+
+
+def test_csv_extractor_preserves_input_then_enforces_numeric_type(tmp_path):
+    from mario.dataset_specification import DatasetSpecification
+    from mario.extract.configuration import Configuration
+    from mario.extract.csv import CsvExtractor
+    from mario.metadata import Item, Metadata
+
+    source = tmp_path / "data.csv"
+    source.write_text(
+        "region\n"
+        "001\n"
+        "002\n",
+        encoding="utf-8",
+    )
+
+    spec = DatasetSpecification()
+    spec.dimensions = ["region"]
+
+    item = Item()
+    item.name = "region"
+    item.set_property("format", "int")
+
+    metadata = Metadata()
+    metadata.add_item(item)
+
+    extractor = CsvExtractor(
+        configuration=Configuration(file_path=str(source)),
+        dataset_specification=spec,
+        metadata=metadata,
+    )
+
+    # Reading preserves the original textual representation.
+    raw = extractor.read()
+
+    assert raw["region"].tolist() == ["001", "002"]
+    assert raw["region"].dtype.name == "string"
+
+    # Extraction enforces the metadata-defined numeric type.
+    result = extractor.extract()
+
+    assert result["region"].tolist() == [1, 2]
+    assert str(result["region"].dtype) == "Int32"
