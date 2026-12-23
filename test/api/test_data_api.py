@@ -1,10 +1,5 @@
 """
 Regression coverage for Mario DataAPI response handling.
-
-Run from the Mario repository:
-
-    pytest test_data_api_regression.py -v
-
 HTTP and authentication are mocked.
 CSV mapping and type enforcement are exercised using real Mario objects.
 """
@@ -250,6 +245,7 @@ def test_constraint_only_dimension_with_real_metadata(
     )
 
 
+@pytest.mark.integration
 def test_api_uses_copied_specification_for_mapping(
     specification,
     fake_http,
