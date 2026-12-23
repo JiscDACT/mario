@@ -7,7 +7,10 @@ in local control scripts or in Airflow tasks.
 ## !WARNING!
 This is a public repository for ease of deployment.
 Be especially careful not to commit anything
-that shouldn't be here.
+that shouldn't be here. 
+
+Set up pre-commit hooks to ensure you don't commit any secrets or personal
+information by running `pre-commit install`.
 
 # Installing
 Use pip to install:
